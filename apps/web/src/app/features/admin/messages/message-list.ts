@@ -74,7 +74,8 @@ interface MessageGroup {
                   <p class="unreadable">
                     This message is stored, but it cannot be decrypted. If the
                     encryption key was changed, putting the old key back makes
-                    it readable again. Deleting it is permanent.
+                    it readable again, but any message sent since the change
+                    becomes unreadable. Deleting it is permanent.
                   </p>
                 }
                 <div class="actions">
