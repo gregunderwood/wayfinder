@@ -29,6 +29,9 @@ export class ContactMessageEntity {
   @Column({ name: 'is_archived', type: 'boolean', default: false })
   isArchived!: boolean;
 
+  @Column({ name: 'announced_at', type: 'timestamptz', nullable: true })
+  announcedAt!: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 
