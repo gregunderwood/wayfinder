@@ -66,7 +66,7 @@ describe('the admin', () => {
     signIn();
     cy.visit('/admin/projects/new');
     field('name').type(slug);
-    field('slug').type('lvcc');
+    field('slug').type('gateway');
     field('tagline').type('Temporary.');
     field('role').type('Tester');
     field('period').type('2026');
