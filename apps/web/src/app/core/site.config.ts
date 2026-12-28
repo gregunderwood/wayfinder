@@ -5,12 +5,13 @@ export const SITE_NAME = 'Greg Underwood';
 export const PERSON = {
   name: 'Greg Underwood',
   jobTitle: 'Full-Stack Software Engineer',
-  email: 'greg.underwood.bc@gmail.com',
   /** Town only. The street address and phone numbers stay off the public site. */
   locality: 'Meadow Creek',
   region: 'BC',
   country: 'CA',
 } as const;
+
+export const CONTACT_PATH = '/contact';
 
 export const AVAILABILITY = 'Open to remote full-time and contract work';
 

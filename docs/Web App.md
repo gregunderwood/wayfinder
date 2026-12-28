@@ -76,6 +76,11 @@ nothing else hardcodes the host.
 
 ## Patterns to follow
 
+### ❌ Don't publish an email address
+
+People write through `/contact`; link to `CONTACT_PATH`. `no-email-address.spec.ts` fails on an
+address in the site's source, and the end-to-end suite on one in a rendered page.
+
 ### ✅ Errors are handled in exactly one interceptor
 
 ### ✅ Strictly typed reactive forms — no `ngModel`

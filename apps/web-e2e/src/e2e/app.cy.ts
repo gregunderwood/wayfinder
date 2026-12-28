@@ -8,6 +8,8 @@ const PAGES = [
   { path: '/contact', heading: /send me a message/i },
 ];
 
+const EMAIL_ADDRESS = /[\w.+-]+@[\w-]+\.[a-z]{2,}/i;
+
 describe('public pages', () => {
   for (const page of PAGES) {
     it(`renders ${page.path}`, () => {
@@ -16,6 +18,7 @@ describe('public pages', () => {
       cy.get('link[rel="canonical"]')
         .should('have.attr', 'href')
         .and('contain', 'underwoodstyles.ca');
+      cy.request(page.path).its('body').should('not.match', EMAIL_ADDRESS);
     });
   }
 

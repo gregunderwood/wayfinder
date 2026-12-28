@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import type { ProjectSummary } from '@wayfinder/domain';
 import { SERVICES } from '../../content/services';
 import { SeoService } from '../../core/seo.service';
-import { PERSON } from '../../core/site.config';
+import { CONTACT_PATH, PERSON } from '../../core/site.config';
 import { buildServicesJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
@@ -130,7 +130,7 @@ const HOME_DESCRIPTION =
   `,
 })
 export class Home {
-  protected readonly contactHref = `mailto:${PERSON.email}`;
+  protected readonly contactHref = CONTACT_PATH;
   protected readonly place = HOME_PLACE;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);

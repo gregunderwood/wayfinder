@@ -17,7 +17,7 @@ import {
 import { filter, map } from 'rxjs';
 import { isAdminPath, SIGN_IN_PATH } from './core/auth/admin-paths';
 import { AdminSession } from './core/auth/admin-session';
-import { PERSON } from './core/site.config';
+import { CONTACT_PATH, PERSON } from './core/site.config';
 import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
 import { BrandMark } from './shared/brand-mark';
 import { Landscape } from './shared/landscape';
@@ -72,7 +72,7 @@ import { Landscape } from './shared/landscape';
         <p>
           © {{ year }} {{ person.name }} · {{ person.locality }},
           {{ person.region }} ·
-          <a [href]="'mailto:' + person.email">{{ person.email }}</a>
+          <a class="nowrap" [routerLink]="contactPath">Send me a message</a>
           @if (showsSignInLink()) {
             · <a [routerLink]="signInPath" rel="nofollow">Admin sign in</a>
           }
@@ -195,13 +195,14 @@ export class App {
     () => this.isOnPublicPage() && this.session.admin() === null,
   );
   protected readonly signInPath = SIGN_IN_PATH;
+  protected readonly contactPath = CONTACT_PATH;
   protected readonly person = PERSON;
   protected readonly year = new Date().getFullYear();
   protected readonly links = [
     { path: '/work', label: 'Work' },
     { path: '/about', label: 'About' },
     { path: '/resume', label: 'Résumé' },
-    { path: '/contact', label: 'Contact' },
+    { path: CONTACT_PATH, label: 'Contact' },
   ];
 
   constructor() {

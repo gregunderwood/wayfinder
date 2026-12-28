@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { PERSON } from '../../core/site.config';
+import { CONTACT_PATH } from '../../core/site.config';
 import { Home } from './home';
 
 const CARD_SERVICES = [
@@ -47,7 +47,7 @@ describe('Home', () => {
     const actions = Array.from(host.querySelectorAll('a.btn'));
     expect(actions.length).toBeGreaterThan(0);
     for (const action of actions) {
-      expect(action.getAttribute('href')).toBe(`mailto:${PERSON.email}`);
+      expect(action.getAttribute('href')).toBe(CONTACT_PATH);
     }
   });
 });
