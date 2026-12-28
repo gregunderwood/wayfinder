@@ -1,5 +1,5 @@
 import type { Project } from '@wayfinder/domain';
-import { COMMUNITY_MEETING } from '../content/community';
+import { COMMUNITY_MEETING, MEETING_STARTS_AT } from '../content/community';
 import { SERVICES } from '../content/services';
 import { PERSON, SITE_URL, absoluteUrl } from './site.config';
 
@@ -41,13 +41,15 @@ export function buildMeetingJsonLd(): Record<string, unknown> {
     '@type': 'Event',
     name: COMMUNITY_MEETING.name,
     description: COMMUNITY_MEETING.heading,
-    startDate: `${COMMUNITY_MEETING.date}T${COMMUNITY_MEETING.startTime}`,
+    startDate: MEETING_STARTS_AT,
     location: {
       '@type': 'Place',
       name: COMMUNITY_MEETING.venue,
       address: {
         '@type': 'PostalAddress',
         addressLocality: COMMUNITY_MEETING.town,
+        addressRegion: COMMUNITY_MEETING.region,
+        addressCountry: COMMUNITY_MEETING.country,
       },
     },
     image: absoluteUrl(COMMUNITY_MEETING.poster.path),

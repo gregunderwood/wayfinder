@@ -1,4 +1,9 @@
-import { DOCUMENT, provideZonelessChangeDetection } from '@angular/core';
+import {
+  DOCUMENT,
+  makeStateKey,
+  provideZonelessChangeDetection,
+  TransferState,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PERSON } from '../../core/site.config';
@@ -26,11 +31,14 @@ describe('Home', () => {
     vi.useRealTimers();
   });
 
-  async function renderWithoutProjects(): Promise<HTMLElement> {
+  beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Home],
       providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
+  });
+
+  async function renderWithoutProjects(): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -98,6 +106,17 @@ describe('Home', () => {
     expect(readCommunityPointer(host)).toBe(
       'I’m helping start a makerspace in Kaslo. See what it could be.',
     );
+  });
+
+  it('keeps the line the server chose, even if the browser’s clock disagrees', async () => {
+    TestBed.inject(TransferState).set(
+      makeStateKey<boolean>('hasMeetingEnded'),
+      true,
+    );
+
+    const host = await renderWithoutProjects();
+
+    expect(readCommunityPointer(host)).toContain('See what it could be.');
   });
 
   it('offers one next step, getting in touch, even when the API cannot be reached', async () => {

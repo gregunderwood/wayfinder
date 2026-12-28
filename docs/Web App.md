@@ -72,8 +72,9 @@ header gets a 400 (Angular's SSRF guard). Override per environment with `NG_ALLO
 
 ### The community meeting
 
-`content/community.ts` holds the meeting and its date. Prerendered HTML always announces it, and
-the browser drops the announcement once that day has ended in Pacific time.
+`content/community.ts` holds the meeting and its date. The home page decides on the server
+whether that day has ended in Pacific time, and hands the answer to the browser. The prerendered
+`/community` always announces the meeting, and the browser drops it afterwards.
 
 ### SEO
 

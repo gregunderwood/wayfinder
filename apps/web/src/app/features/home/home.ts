@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import type { ProjectSummary } from '@wayfinder/domain';
 import { COMMUNITY_POINTER } from '../../content/community';
 import { SERVICES } from '../../content/services';
-import { watchWhetherMeetingHasEnded } from '../../core/community-meeting';
+import { readWhetherMeetingHadEndedAtRender } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
 import { CONTACT_HREF, PERSON } from '../../core/site.config';
 import { buildHomePersonJsonLd } from '../../core/structured-data';
@@ -47,7 +47,7 @@ const HOME_DESCRIPTION =
       <p class="pointer">
         {{ communityPointer.statement }}
         <a routerLink="/community">{{
-          isMeetingOver()
+          isMeetingOver
             ? communityPointer.linkTextAfterMeeting
             : communityPointer.linkTextBeforeMeeting
         }}</a>
@@ -150,7 +150,7 @@ export class Home {
   readonly featuredProjects = input<ProjectSummary[]>([]);
   protected readonly services = SERVICES;
   protected readonly communityPointer = COMMUNITY_POINTER;
-  protected readonly isMeetingOver = watchWhetherMeetingHasEnded();
+  protected readonly isMeetingOver = readWhetherMeetingHadEndedAtRender();
 
   constructor() {
     inject(SeoService).set({

@@ -7,6 +7,8 @@ export const COMMUNITY_MEETING = {
   when: 'Tuesday, January 12, 2027, at 7:00 PM',
   venue: 'Heritage Hall at St Andrew’s',
   town: 'Kaslo',
+  region: 'BC',
+  country: 'CA',
   invitation:
     'Hear what it could be, and tell us what you’d make, teach or lend. Everyone is welcome.',
   poster: {
@@ -16,6 +18,8 @@ export const COMMUNITY_MEETING = {
     alt: 'Poster for the Kaslo Makerspace community meeting: Tuesday, January 12, 2027, 7:00 PM, Heritage Hall at St Andrew’s. Come help shape the makerspace.',
   },
 } as const;
+
+export const MEETING_STARTS_AT = `${COMMUNITY_MEETING.date}T${COMMUNITY_MEETING.startTime}`;
 
 export const COMMUNITY_PAGE = {
   title: 'Community',

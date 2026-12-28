@@ -4,7 +4,11 @@ import {
   effect,
   inject,
 } from '@angular/core';
-import { COMMUNITY_MEETING, COMMUNITY_PAGE } from '../../content/community';
+import {
+  COMMUNITY_MEETING,
+  COMMUNITY_PAGE,
+  MEETING_STARTS_AT,
+} from '../../content/community';
 import { watchWhetherMeetingHasEnded } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
 import { CONTACT_HREF } from '../../core/site.config';
@@ -110,7 +114,7 @@ export class Community {
   protected readonly page = COMMUNITY_PAGE;
   protected readonly contactHref = CONTACT_HREF;
   protected readonly meeting = COMMUNITY_MEETING;
-  protected readonly meetingStart = `${COMMUNITY_MEETING.date}T${COMMUNITY_MEETING.startTime}`;
+  protected readonly meetingStart = MEETING_STARTS_AT;
   protected readonly isMeetingOver = watchWhetherMeetingHasEnded();
   private readonly seo = inject(SeoService);
 
