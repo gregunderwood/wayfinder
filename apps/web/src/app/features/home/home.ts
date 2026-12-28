@@ -10,10 +10,12 @@ import { COMMUNITY_POINTER } from '../../content/community';
 import { SERVICES } from '../../content/services';
 import { watchWhetherMeetingHasEnded } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
-import { AVAILABILITY, CONTACT_HREF } from '../../core/site.config';
+import { CONTACT_HREF, PERSON } from '../../core/site.config';
 import { buildServicesJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
+
+const HOME_PLACE = `${PERSON.locality}, ${PERSON.region}`;
 
 const HOME_DESCRIPTION =
   'Custom Software, IT Infrastructure, IoT Integration and AI & Automation for local businesses and community groups. Greg Underwood, Meadow Creek, BC.';
@@ -25,7 +27,11 @@ const HOME_DESCRIPTION =
   template: `
     <section class="hero wrap">
       <p class="badge">
-        <span class="dot" aria-hidden="true"></span>{{ availability }}
+        <span class="dot" aria-hidden="true"></span>
+        <span>
+          Taking on local and contract work ·
+          <span class="nowrap">{{ place }}</span>
+        </span>
       </p>
       <h1>Software, Systems &amp; Innovation</h1>
       <p class="tagline">From Concept to Deployment</p>
@@ -47,7 +53,7 @@ const HOME_DESCRIPTION =
         }}</a>
       </p>
     </section>
-    <wf-landscape foreground />
+    <wf-landscape hasTreesAndSlope />
 
     <section class="section wrap" aria-labelledby="services">
       <h2 id="services">What I do</h2>
@@ -139,7 +145,7 @@ const HOME_DESCRIPTION =
 })
 export class Home {
   protected readonly contactHref = CONTACT_HREF;
-  protected readonly availability = AVAILABILITY;
+  protected readonly place = HOME_PLACE;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);
   protected readonly services = SERVICES;
