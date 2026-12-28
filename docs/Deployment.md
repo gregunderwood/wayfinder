@@ -39,6 +39,9 @@ The uptime stack sits in us-east-1 because Route 53 publishes health check metri
 
 ## Deploying the site
 
+Only a push to this repository deploys, or a run started by hand. CI fails if a job in `deploy.yml`
+loses that condition (`.github/scripts/check-deploy-condition.mjs`).
+
 Merge to `main`. CI runs; if it passes, the **Deploy** workflow builds the web and API images
 (each skipped if that SHA already exists in ECR, since tags are immutable). It ships them with
 the compose files and `caddy/Caddyfile` from the same commit, and the host scripts from the nuwa

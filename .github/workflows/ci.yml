@@ -35,6 +35,7 @@ jobs:
           COMPOSE_FILE: docker-compose.yml:docker-compose.local.yml
 
       - run: .github/scripts/check-nuwa-pins.sh
+      - run: node .github/scripts/check-deploy-condition.mjs
       - run: npx nx format:check
       - run: npx nx affected -t lint test build
         env:
