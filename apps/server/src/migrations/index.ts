@@ -3,3 +3,4 @@
 export { CreateAuthTables1793155154390 } from './1793155154390-create-auth-tables';
 export { CreateProjectsTable1793340727144 } from './1793340727144-create-projects-table';
 export { SeedProjects1793340727145 } from './1793340727145-seed-projects';
+export { RefreshProjects1798488699579 } from './1798488699579-refresh-projects';

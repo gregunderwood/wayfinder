@@ -31,7 +31,6 @@ import { SKILLS, groupSkills } from '../content/skills';
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     }
     h3 {
-      font-family: var(--font-body);
       font-size: 0.95rem;
       font-weight: 600;
       margin-bottom: var(--space-2);

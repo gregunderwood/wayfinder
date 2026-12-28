@@ -19,10 +19,19 @@ import { isAdminPath, SIGN_IN_PATH } from './core/auth/admin-paths';
 import { AdminSession } from './core/auth/admin-session';
 import { PERSON } from './core/site.config';
 import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
+import { BrandMark } from './shared/brand-mark';
+import { Landscape } from './shared/landscape';
 
 @Component({
   selector: 'wf-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, SignedInBar],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    BrandMark,
+    Landscape,
+    SignedInBar,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main">Skip to content</a>
@@ -35,7 +44,7 @@ import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
 
     <header class="site-header no-print">
       <div class="wrap bar">
-        <a class="brand" routerLink="/">{{ person.name }}</a>
+        <a class="brand" routerLink="/"><wf-brand-mark />{{ person.name }}</a>
         <nav aria-label="Primary">
           <ul>
             @for (link of links; track link.path) {
@@ -58,8 +67,9 @@ import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
       <router-outlet />
     </main>
 
-    <footer class="site-footer no-print">
+    <footer class="site-footer card-back no-print">
       <div class="wrap">
+        <p class="wordmark short-rule"><wf-brand-mark />Underwood Styles</p>
         <p>
           © {{ year }} {{ person.name }} · {{ person.locality }},
           {{ person.region }} ·
@@ -69,6 +79,7 @@ import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
           }
         </p>
       </div>
+      <wf-landscape />
     </footer>
   `,
   styles: `
@@ -106,9 +117,12 @@ import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
       padding-block: var(--space-3);
     }
     .brand {
-      font-family: var(--font-display);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
       font-size: 1.25rem;
-      font-weight: 600;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       color: var(--text);
       text-decoration: none;
     }
@@ -136,10 +150,28 @@ import { SignedInBar } from './features/admin/shortcuts/signed-in-bar';
       border-top: 1px solid var(--border);
       color: var(--muted);
       font-size: 0.9rem;
-      padding-block: var(--space-4);
+      padding-top: var(--space-5);
+      text-align: center;
     }
-    .site-footer p {
-      margin: 0;
+    .wordmark {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-3);
+      color: var(--text);
+      font-size: 1.1rem;
+      font-weight: 500;
+      letter-spacing: 0.28em;
+      text-indent: 0.28em;
+      text-transform: uppercase;
+    }
+    .wordmark::after {
+      margin-top: 0;
+    }
+    .site-footer .wordmark {
+      margin-bottom: var(--space-4);
+    }
+    .wordmark wf-brand-mark {
+      font-size: 2.5rem;
     }
   `,
 })
