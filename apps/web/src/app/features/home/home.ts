@@ -6,9 +6,11 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ProjectSummary } from '@wayfinder/domain';
+import { COMMUNITY_POINTER } from '../../content/community';
 import { SERVICES } from '../../content/services';
+import { watchWhetherMeetingHasEnded } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
-import { AVAILABILITY, PERSON } from '../../core/site.config';
+import { AVAILABILITY, CONTACT_HREF } from '../../core/site.config';
 import { buildServicesJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
@@ -36,6 +38,14 @@ const HOME_DESCRIPTION =
       <div class="actions">
         <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
       </div>
+      <p class="pointer">
+        {{ communityPointer.statement }}
+        <a routerLink="/community">{{
+          isMeetingOver()
+            ? communityPointer.linkTextAfterMeeting
+            : communityPointer.linkTextBeforeMeeting
+        }}</a>
+      </p>
     </section>
     <wf-landscape foreground />
 
@@ -104,6 +114,10 @@ const HOME_DESCRIPTION =
     .lead {
       text-wrap: pretty;
     }
+    .pointer {
+      margin: var(--space-4) 0 0;
+      text-wrap: pretty;
+    }
     .tagline {
       font-size: 1.2rem;
       font-weight: 600;
@@ -124,11 +138,13 @@ const HOME_DESCRIPTION =
   `,
 })
 export class Home {
-  protected readonly contactHref = `mailto:${PERSON.email}`;
+  protected readonly contactHref = CONTACT_HREF;
   protected readonly availability = AVAILABILITY;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);
   protected readonly services = SERVICES;
+  protected readonly communityPointer = COMMUNITY_POINTER;
+  protected readonly isMeetingOver = watchWhetherMeetingHasEnded();
 
   constructor() {
     inject(SeoService).set({

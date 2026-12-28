@@ -11,7 +11,19 @@ const CARD_SERVICES = [
   'AI & Automation',
 ];
 
+const BEFORE_MEETING = new Date('2027-01-05T12:00:00-07:00');
+const AFTER_MEETING = new Date('2027-01-13T12:00:00-07:00');
+
 describe('Home', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BEFORE_MEETING);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   async function renderWithoutProjects(): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [Home],
@@ -19,6 +31,7 @@ describe('Home', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
+    await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
 
@@ -29,6 +42,29 @@ describe('Home', () => {
       heading.textContent?.trim(),
     );
     expect(headings).toEqual(CARD_SERVICES);
+  });
+
+  function readCommunityPointer(host: HTMLElement): string {
+    const link = host.querySelector('a[href="/community"]');
+    return link?.parentElement?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  it('invites people to the community meeting until its day has passed', async () => {
+    const host = await renderWithoutProjects();
+
+    expect(readCommunityPointer(host)).toBe(
+      'I’m helping start a makerspace in Kaslo. Come to the community meeting on January 12.',
+    );
+  });
+
+  it('points to what the makerspace could be once the meeting has passed', async () => {
+    vi.setSystemTime(AFTER_MEETING);
+
+    const host = await renderWithoutProjects();
+
+    expect(readCommunityPointer(host)).toBe(
+      'I’m helping start a makerspace in Kaslo. See what it could be.',
+    );
   });
 
   it('offers one next step, getting in touch, even when the API cannot be reached', async () => {

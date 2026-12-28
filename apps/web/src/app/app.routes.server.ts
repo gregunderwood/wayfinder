@@ -7,6 +7,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'work/:slug', renderMode: RenderMode.Server },
   { path: 'about', renderMode: RenderMode.Prerender },
   { path: 'resume', renderMode: RenderMode.Prerender },
+  { path: 'community', renderMode: RenderMode.Prerender },
   // Signed-in pages: never prerendered, and nothing for a crawler to render.
   { path: 'admin', renderMode: RenderMode.Client },
   { path: 'admin/**', renderMode: RenderMode.Client },

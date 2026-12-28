@@ -9,6 +9,7 @@ describe('sitemap', () => {
       '/work/lvcc',
       '/about',
       '/resume',
+      '/community',
     ]);
   });
 
