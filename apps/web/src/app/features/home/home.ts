@@ -6,12 +6,17 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ProjectSummary } from '@wayfinder/domain';
-import { SKILLS } from '../../content/skills';
+import { SERVICES } from '../../content/services';
 import { SeoService } from '../../core/seo.service';
-import { AVAILABILITY, PERSON } from '../../core/site.config';
-import { buildPersonJsonLd } from '../../core/structured-data';
+import { PERSON } from '../../core/site.config';
+import { buildHomePersonJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
+
+const HOME_PLACE = `${PERSON.locality}, ${PERSON.region}`;
+
+const HOME_DESCRIPTION =
+  'Custom Software, IT Infrastructure, IoT Integration and AI & Automation for local businesses and community groups. Greg Underwood, Meadow Creek, BC.';
 
 @Component({
   selector: 'wf-home',
@@ -20,51 +25,36 @@ import { ProjectCard } from '../../shared/project-card';
   template: `
     <section class="hero wrap">
       <p class="badge">
-        <span class="dot" aria-hidden="true"></span>{{ availability }}
+        <span class="dot" aria-hidden="true"></span>
+        <span>
+          Taking on local and contract work ·
+          <span class="nowrap">{{ place }}</span>
+        </span>
       </p>
-      <h1>
-        Hi, I’m Greg — a <span class="nowrap">full-stack</span> software
-        engineer.
-      </h1>
+      <h1>Software, Systems &amp; Innovation</h1>
+      <p class="tagline">From Concept to Deployment</p>
       <p class="lead short-rule">
-        Twenty years across Rails, Node, Angular and AWS, from Palm Pilot sync
-        protocols to OAuth servers. These days I pair that range with AI agent
-        workflows to deliver what used to take a whole team.
+        Hi, I’m Greg. If you run a local business or help with a community
+        group, I can build you an app or website, sort out your computers and
+        network, connect sensors and switches, and automate repetitive chores,
+        from the first idea to up and running.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" routerLink="/work">See my work</a>
-        <a class="btn" routerLink="/resume">Résumé</a>
-        <a class="btn" [href]="'mailto:' + person.email">Email me</a>
+        <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
       </div>
     </section>
     <wf-landscape hasTreesAndSlope />
 
-    <section class="section wrap" aria-labelledby="bring">
-      <h2 id="bring">What I bring</h2>
-      <div class="grid">
-        <div>
-          <h3>Range across the stack</h3>
-          <p class="muted">
-            Database schema to CSS, Rails to NestJS to Angular, AWS messaging to
-            Raspberry Pi relays. Fewer hand-offs means fewer gaps.
-          </p>
-        </div>
-        <div>
-          <h3>AI agents, used with discipline</h3>
-          <p class="muted">
-            I set up repositories, docs and lint rules so coding agents produce
-            work that survives review — and I review it as my own, because it
-            is.
-          </p>
-        </div>
-        <div>
-          <h3>Production judgement</h3>
-          <p class="muted">
-            Authentication, migrations, rollbacks and the unglamorous parts that
-            keep a system up. Two decades of shipping software and then living
-            with it.
-          </p>
-        </div>
+    <section class="section wrap" aria-labelledby="services">
+      <h2 id="services">What I do</h2>
+      <div class="services">
+        @for (service of services; track service.name) {
+          <div>
+            <h3>{{ service.name }}</h3>
+            <p>{{ service.meaning }}</p>
+            <p class="muted">For example: {{ service.example }}</p>
+          </div>
+        }
       </div>
     </section>
 
@@ -80,16 +70,16 @@ import { ProjectCard } from '../../shared/project-card';
       </section>
     }
 
-    <section class="section wrap" aria-labelledby="stack">
-      <h2 id="stack">What I use every day</h2>
-      <ul class="chips">
-        @for (skill of dailySkills; track skill.name) {
-          <li class="chip">{{ skill.name }}</li>
-        }
-      </ul>
-      <p class="more">
-        <a routerLink="/about" fragment="skills">The full skill set →</a>
+    <section class="section wrap" aria-labelledby="contact">
+      <h2 id="contact">Have something in mind?</h2>
+      <p class="prose">
+        I’ve been building software since 2005, and I live in Meadow Creek, in
+        the Kootenays. Tell me what you’re trying to get done, in your own
+        words. No technical terms needed.
       </p>
+      <div class="actions">
+        <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
+      </div>
     </section>
   `,
   styles: `
@@ -117,25 +107,41 @@ import { ProjectCard } from '../../shared/project-card';
       border-radius: 50%;
       background: var(--accent);
     }
+    .lead {
+      text-wrap: pretty;
+    }
+    .tagline {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .services {
+      display: grid;
+      gap: var(--space-4);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    }
+    .services p {
+      max-width: var(--measure);
+      margin-bottom: var(--space-2);
+    }
     .more {
       margin-top: var(--space-4);
     }
   `,
 })
 export class Home {
-  protected readonly person = PERSON;
-  protected readonly availability = AVAILABILITY;
+  protected readonly contactHref = `mailto:${PERSON.email}`;
+  protected readonly place = HOME_PLACE;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);
-  protected readonly dailySkills = SKILLS.filter((skill) => skill.featured);
+  protected readonly services = SERVICES;
 
   constructor() {
     inject(SeoService).set({
-      description:
-        'Greg Underwood is a full-stack software engineer in BC, Canada, combining twenty years across Rails, Node, Angular and AWS with AI agent workflows. Open to remote work.',
+      description: HOME_DESCRIPTION,
       path: '/',
       type: 'profile',
-      jsonLd: buildPersonJsonLd(),
+      jsonLd: buildHomePersonJsonLd(HOME_DESCRIPTION),
     });
   }
 }
