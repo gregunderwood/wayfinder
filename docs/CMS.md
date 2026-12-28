@@ -332,7 +332,7 @@ signed in.
 ### 3.5 Public pages from the API
 
 **Render modes.** `/`, `/work` and `/work/:slug` show projects, so they render per request
-(`RenderMode.Server`). `/about`, `/resume` and `/contact` are prerendered. `content/projects.ts` is gone;
+(`RenderMode.Server`). `/about`, `/resume`, `/community` and `/contact` are prerendered. `content/projects.ts` is gone;
 `PROJECT_KIND_LABELS` moved to `shared/project-kind-labels.ts`.
 
 **Shapes.** `GET /api/projects` returns `ProjectSummary[]`, a `Project` without `bodyMarkdown`,

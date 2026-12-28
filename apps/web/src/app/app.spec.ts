@@ -98,6 +98,7 @@ describe('App shell', () => {
       ['Work', '/work'],
       ['About', '/about'],
       ['Résumé', '/resume'],
+      ['Community', '/community'],
       ['Contact', '/contact'],
     ]);
   });
