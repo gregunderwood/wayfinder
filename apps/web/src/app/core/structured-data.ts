@@ -1,4 +1,5 @@
 import type { Project } from '@wayfinder/domain';
+import { SERVICES } from '../content/services';
 import { PERSON, SITE_URL, absoluteUrl } from './site.config';
 
 const PERSON_ID = `${SITE_URL}/#person`;
@@ -18,6 +19,18 @@ export function buildPersonJsonLd(): Record<string, unknown> {
       addressRegion: PERSON.region,
       addressCountry: PERSON.country,
     },
+  };
+}
+
+// The shared job title also prints on the résumé, so only the home page words it differently.
+export function buildServicesJsonLd(
+  description: string,
+): Record<string, unknown> {
+  return {
+    ...buildPersonJsonLd(),
+    jobTitle: 'Software Engineer',
+    description,
+    knowsAbout: SERVICES.map((service) => service.name),
   };
 }
 

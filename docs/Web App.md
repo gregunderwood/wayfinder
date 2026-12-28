@@ -18,7 +18,7 @@ and, under `/admin`, the CMS.
 ```
 core/      site.config.ts (identity + SITE_URL), seo.service.ts, structured-data.ts, sitemap.ts, markdown.ts,
            api.service.ts + api-error.interceptor.ts (the API seam), auth/ (admin session and guard)
-content/   hardcoded projects, skills and résumé — typed against @wayfinder/domain where the CMS will serve them
+content/   hardcoded services, skills and résumé — typed against @wayfinder/domain where the CMS will serve them
 features/  home, about, work (list + detail), resume, not-found; admin/ (login, shell, projects), lazy-loaded
 shared/    project-card, skill-matrix, brand-mark + landscape (the card's artwork as SVG)
 ```
