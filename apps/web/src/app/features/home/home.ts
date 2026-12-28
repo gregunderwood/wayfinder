@@ -37,7 +37,7 @@ import { ProjectCard } from '../../shared/project-card';
         <a class="btn" [href]="'mailto:' + person.email">Email me</a>
       </div>
     </section>
-    <wf-landscape foreground />
+    <wf-landscape hasTreesAndSlope />
 
     <section class="section wrap" aria-labelledby="bring">
       <h2 id="bring">What I bring</h2>

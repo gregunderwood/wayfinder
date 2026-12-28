@@ -85,6 +85,15 @@
     "lint": {
       "executor": "@nx/eslint:lint"
     },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/apps/server/src/migrations/*.ts",
+        { "externalDependencies": ["vitest"] },
+        { "env": "CI" }
+      ]
+    },
     "serve-static": {
       "continuous": true,
       "executor": "@nx/web:file-server",

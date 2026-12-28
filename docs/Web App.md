@@ -40,7 +40,9 @@ The typeface is Manrope, self-hosted from `public/fonts` under the SIL Open Font
 beside it. It is one variable file (weights 400–700, Latin), preloaded, with `font-display: swap`
 and an Arial fallback matched to its metrics, so text is readable at once and does not jump. It
 was cut from the Google Fonts release with `fonttools`: `pyftsubset` for the characters and
-`varLib.instancer` for the weights.
+`varLib.instancer` for the weights. The `unicode-range` beside it in `styles.scss` lists exactly
+the characters in the file: cut from that list next time, adding to it. `styles.spec.ts` fails when
+the site's source or the seeded projects use a character outside it.
 
 ### Routes
 

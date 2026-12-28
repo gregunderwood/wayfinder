@@ -1,8 +1,13 @@
 @font-face {
   font-family: Manrope;
-  src: url('/fonts/manrope-4.505-latin.woff2') format('woff2');
+  src: url('/fonts/manrope-4.505-latin-v2.woff2') format('woff2');
   font-weight: 400 700;
   font-display: swap;
+  unicode-range:
+    U+20-7E, U+A0-113, U+116-12B, U+12E-131, U+134-137, U+139-13E, U+141-148,
+    U+14A-14D, U+150-17E, U+2011, U+2013-2014, U+2018-201A, U+201C-201E, U+2020,
+    U+2022, U+2026, U+2039-203A, U+2070, U+2074-2079, U+2080-2089, U+20AC,
+    U+2122, U+2190-2193, U+2212, U+2248, U+2260, U+2264-2265;
 }
 
 /* Arial stretched to Manrope's metrics, so the page does not shift when the font arrives. */
@@ -144,6 +149,11 @@ a:hover {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 img {
@@ -330,6 +340,8 @@ header.page-head::after {
 
 @media print {
   :root {
+    color-scheme: light;
+
     --bg: #fff;
     --surface: #fff;
     --text: #000;
@@ -339,6 +351,8 @@ header.page-head::after {
     --accent: #000;
     --accent-strong: #000;
     --accent-soft: #fff;
+    --on-accent: #fff;
+    --danger: #000;
   }
 
   body {
@@ -348,6 +362,15 @@ header.page-head::after {
 
   .no-print {
     display: none !important;
+  }
+
+  .btn-primary,
+  .chip {
+    print-color-adjust: exact;
+  }
+
+  .card {
+    break-inside: avoid;
   }
 
   header.page-head::after {
