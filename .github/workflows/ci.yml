@@ -95,9 +95,8 @@ jobs:
           [ "$(sign_in not-the-password)" = 401 ] || { echo 'a wrong password was accepted'; exit 1; }
           [ "$(sign_in ci-only-admin-password)" = 204 ] || { echo 'sign-in failed'; exit 1; }
           curl -sk -b "$jar" https://localhost/api/auth/me | jq -e '.email == "admin@example.com"' >/dev/null || { echo 'no session after sign-in'; exit 1; }
-          seeded='["gateway","lvcc","tempestas","wayfinder"]'
-          curl -sk https://localhost/api/projects | jq -e "map(.slug) == $seeded" >/dev/null || { echo 'the seeded projects are not public'; exit 1; }
-          curl -sk -b "$jar" https://localhost/api/admin/projects | jq -e 'length == 4 and all(.status == "published")' >/dev/null || { echo 'the admin cannot list projects'; exit 1; }
+          curl -sk https://localhost/api/projects | jq -e 'length == 5 and all(.slug != "lvcc")' >/dev/null || { echo 'the public projects are not the published ones'; exit 1; }
+          curl -sk -b "$jar" https://localhost/api/admin/projects | jq -e 'length == 6 and map(select(.status == "draft").slug) == ["lvcc"]' >/dev/null || { echo 'the admin cannot list projects'; exit 1; }
 
       - name: Smoke test, with the seeded projects served from the database
         run: |
@@ -110,6 +109,7 @@ jobs:
           expect 200 https://localhost/work
           expect 200 https://localhost/work/gateway
           expect 404 https://localhost/work/no-such-project
+          expect 404 https://localhost/work/lvcc
           curl -sk https://localhost/work/gateway | grep -q '>Gateway</h1>' || { echo 'the project page did not render from the API'; exit 1; }
           curl -sk https://localhost/sitemap.xml | grep -q '/work/wayfinder</loc>' || { echo 'the sitemap lacks the seeded projects'; exit 1; }
           expect 200 https://localhost/sitemap.xml

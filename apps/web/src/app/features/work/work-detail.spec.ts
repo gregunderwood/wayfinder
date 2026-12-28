@@ -66,6 +66,25 @@ describe('WorkDetail', () => {
     expect(robots()).toBe('index, follow');
   });
 
+  it('links to the source of a project whose repo is public', () => {
+    const repoUrl = 'https://github.com/example/tempestas';
+    const host = render('tempestas', {
+      status: 'ready',
+      content: { ...TEMPESTAS, repoUrl },
+    });
+
+    const source = host.querySelector<HTMLAnchorElement>('.facts a');
+    expect(source?.getAttribute('href')).toBe(repoUrl);
+    expect(source?.textContent).toBe('github.com');
+    expect(host.querySelector('.facts')?.textContent).toContain('Source');
+  });
+
+  it('shows no source for a project without a repo', () => {
+    const host = render('tempestas', { status: 'ready', content: TEMPESTAS });
+
+    expect(host.querySelector('.facts')?.textContent).not.toContain('Source');
+  });
+
   it('says a missing project is missing, and keeps it out of search', () => {
     const host = render('does-not-exist', { status: 'not-found' });
 
