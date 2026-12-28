@@ -10,10 +10,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ApiErrorCode, CONTACT_RATE_WINDOW_MINUTES } from '@wayfinder/domain';
+import {
+  ApiErrorCode,
+  CONTACT_RATE_WINDOW_MINUTES,
+  CONTACT_RETENTION_MONTHS,
+} from '@wayfinder/domain';
 import { ApiService } from '../../core/api.service';
 import { toApiRequestError } from '../../core/api-request-error';
 import { SeoService } from '../../core/seo.service';
+import { CONTACT_PATH } from '../../core/site.config';
 import {
   buildContactForm,
   type ContactField,
@@ -110,7 +115,8 @@ const FALLBACK_FAILURE_MESSAGE =
           </div>
 
           <p class="muted use">
-            I use what you send here only to reply to you.
+            I use what you send here only to reply to you, and delete it after
+            {{ retentionMonths }} months.
           </p>
           @if (failure(); as failure) {
             <p class="form-error" role="alert">{{ failure }}</p>
@@ -123,8 +129,8 @@ const FALLBACK_FAILURE_MESSAGE =
             {{ sending() ? 'Sending…' : 'Send message' }}
           </button>
           <noscript
-            >This form needs JavaScript. Without it, please write to the email
-            address at the foot of this page.</noscript
+            >This form needs JavaScript. Turn it on, or open this page in
+            another browser.</noscript
           >
         </form>
       }
@@ -162,6 +168,7 @@ export class Contact {
     viewChild<ElementRef<HTMLElement>>('confirmation');
 
   protected readonly form = buildContactForm(inject(NonNullableFormBuilder));
+  protected readonly retentionMonths = CONTACT_RETENTION_MONTHS;
   protected readonly textFields = [
     { name: 'name', label: 'Name', type: 'text', autocomplete: 'name' },
     { name: 'email', label: 'Email', type: 'email', autocomplete: 'email' },
@@ -180,7 +187,7 @@ export class Contact {
       title: 'Contact',
       description:
         'Send Greg Underwood a message about a project, a job or a question.',
-      path: '/contact',
+      path: CONTACT_PATH,
     });
     this.keepWhatWasTypedBeforeHydration();
     afterNextRender(() => this.canSubmit.set(true));

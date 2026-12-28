@@ -7,6 +7,9 @@ export const CONTACT_MESSAGE_MAX_LENGTH = 5000;
 export const CONTACT_MESSAGES_PER_WINDOW = 5;
 export const CONTACT_RATE_WINDOW_MINUTES = 10;
 
+/** Calendar months from arrival to automatic deletion, archived or not; the form promises this. */
+export const CONTACT_RETENTION_MONTHS = 12;
+
 export interface SendContactMessagePayload {
   name: string;
   email: string;

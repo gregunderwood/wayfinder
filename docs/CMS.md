@@ -408,7 +408,11 @@ from under a tap. After a failure the form keeps what was typed.
 `[innerHTML]` or the Markdown renderer. The address in the `mailto:` link is encoded, because a
 legal address can hold `?` and would otherwise add recipients to the reply.
 
-**A deleted message stays in the backups** until they expire, encrypted, 30 days later.
+**Messages are deleted 12 months after they arrive**, archived or not, and the form says so from the
+same constant (`CONTACT_RETENTION_MONTHS`). `ContactMessageRetention` sweeps when the API starts and
+every hour after. Each sweep compares the stored arrival time with the clock, so a restart or a
+failed sweep loses nothing, and it logs only how many messages it deleted. **Any deleted message,
+swept or by hand, stays in the encrypted backups** until those expire, up to 30 days later.
 
 ## Patterns to follow
 
@@ -462,10 +466,7 @@ A copy of the `refresh_tokens` table, or a backup of it, must not be enough to s
 
 ## Open questions
 
-- **How long are contact messages kept?** Today, until Greg deletes them, and the form promises
-  nothing about it. A period needs code that deletes on schedule before the form may state it.
-
-A new one goes here, and is decided by the owner before the step that needs it.
+None. A new one goes here, and is decided by the owner before the step that needs it.
 
 ## When to update this file
 
