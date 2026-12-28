@@ -64,6 +64,16 @@ import { EditProjectLink } from '../admin/shortcuts/edit-project-link';
                 </dd>
               </div>
             }
+            @if (project.repoUrl) {
+              <div>
+                <dt>Source</dt>
+                <dd>
+                  <a [href]="project.repoUrl" rel="noopener">{{
+                    displayHost(project.repoUrl)
+                  }}</a>
+                </dd>
+              </div>
+            }
           </dl>
           <ul class="chips" aria-label="Stack">
             @for (technology of project.stack; track technology) {

@@ -2,11 +2,11 @@ import { buildSitemap, listSitemapPaths } from './sitemap';
 
 describe('sitemap', () => {
   it('lists the static pages and a page for every published project', () => {
-    expect(listSitemapPaths(['gateway', 'lvcc'])).toEqual([
+    expect(listSitemapPaths(['gateway', 'nuwa'])).toEqual([
       '/',
       '/work',
       '/work/gateway',
-      '/work/lvcc',
+      '/work/nuwa',
       '/about',
       '/resume',
     ]);
