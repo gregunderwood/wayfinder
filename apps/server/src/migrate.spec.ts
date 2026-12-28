@@ -10,6 +10,8 @@ import {
 import * as migrations from './migrations';
 import { useTestDatabase } from './testing/test-database';
 
+const LOCK_WAIT_TIMEOUT_MS = 4_000;
+
 describe('migration commands', () => {
   const database = useTestDatabase();
 
@@ -157,23 +159,42 @@ describe('migration commands', () => {
       expect(await readProjects()).toEqual(restored);
     });
 
-    it('keeps the only copy of the earlier rows when a second run was waiting', async () => {
+    it('lets one of two waiting runs apply it, and keeps the only copy of the earlier rows', async () => {
       const beforeRefresh = await readProjects();
-      await runSuccessfully('migrate:run');
+      const lockHolder = database.dataSource.createQueryRunner();
+      await lockHolder.startTransaction();
+      await lockHolder.query('LOCK TABLE projects IN SHARE ROW EXCLUSIVE MODE');
+      const bothRuns = Promise.allSettled([
+        runMigrationCommand('migrate:run', testDatabaseEnv),
+        runMigrationCommand('migrate:run', testDatabaseEnv),
+      ]);
+      try {
+        await vi.waitFor(
+          async () => expect(await countRunsWaitingForALock()).toBe(2),
+          { timeout: LOCK_WAIT_TIMEOUT_MS },
+        );
+      } finally {
+        await lockHolder.rollbackTransaction();
+        await lockHolder.release();
+      }
 
-      await expect(
-        database.dataSource.transaction((manager) => {
-          const { queryRunner } = manager;
-          if (!queryRunner) {
-            throw new Error('a transaction always has a query runner');
-          }
-          return new migrations.RefreshProjects1798488699579().up(queryRunner);
-        }),
-      ).rejects.toThrow('already applied by another run');
-
+      const outcomes = await bothRuns;
+      const refusals = outcomes.filter(
+        (outcome) => outcome.status === 'rejected',
+      );
+      expect(refusals.map(({ reason }) => String(reason))).toEqual([
+        expect.stringContaining('already applied by another run'),
+      ]);
       await runSuccessfully('migrate:revert');
       expect(await readProjects()).toEqual(beforeRefresh);
     });
+
+    async function countRunsWaitingForALock(): Promise<number> {
+      const waiting: unknown[] = await database.dataSource.query(
+        "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      return waiting.length;
+    }
 
     async function restoreBackedUpProjects(): Promise<void> {
       await database.dataSource.query('DELETE FROM projects');
