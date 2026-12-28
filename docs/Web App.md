@@ -20,13 +20,27 @@ core/      site.config.ts (identity + SITE_URL), seo.service.ts, structured-data
            api.service.ts + api-error.interceptor.ts (the API seam), auth/ (admin session and guard)
 content/   hardcoded projects, skills and résumé — typed against @wayfinder/domain where the CMS will serve them
 features/  home, about, work (list + detail), resume, not-found; admin/ (login, shell, projects), lazy-loaded
-shared/    project-card, skill-matrix
+shared/    project-card, skill-matrix, brand-mark + landscape (the card's artwork as SVG)
 ```
 
 Zoneless (`provideZonelessChangeDetection`), every component `OnPush`, every route lazy-loaded.
 Styling is one hand-written `styles.scss` of tokens and a few shared classes; component `styles:`
-hold only what is specific to that component. Dark mode is a token swap under
-`prefers-color-scheme`, and print styles make `/resume` a usable PDF.
+hold only what is specific to that component. Print styles make `/resume` a usable PDF.
+
+### The look
+
+The site matches the printed Underwood Styles business card. `styles.scss` holds one palette per
+side: `card-front` (deep green on cream) is light mode, and `card-back` (cream on deep green) is
+dark mode. The `.card-back` class puts the dark palette on one region in either mode, which is how
+the footer is the back of the card. Both palettes define the same tokens, and `styles.spec.ts`
+fails a text pair under 4.5:1 or a control outline under 3:1. Never commit the card's own image
+files: they carry private contact details.
+
+The typeface is Manrope, self-hosted from `public/fonts` under the SIL Open Font License, which is
+beside it. It is one variable file (weights 400–700, Latin), preloaded, with `font-display: swap`
+and an Arial fallback matched to its metrics, so text is readable at once and does not jump. It
+was cut from the Google Fonts release with `fonttools`: `pyftsubset` for the characters and
+`varLib.instancer` for the weights.
 
 ### Routes
 
@@ -84,6 +98,8 @@ Inline SVG only. An icon font is a render-blocking request for a handful of glyp
   rendering** — every 404 becomes a 200, with only a log line. `server.ts` trusts them because
   Caddy is the only ingress; if anything else ever fronts the app, revisit that. The CI
   container job asserts the 404 through Caddy so this cannot regress silently.
+- **Files in `public/` are cached for a year under a fixed name.** Rename the font file when it
+  changes, in `styles.scss` and the preload in `index.html`, or returning visitors keep the old one.
 - **Taglines double as meta descriptions.** `content.spec.ts` fails one over 160 characters.
 
 ## When to update this file

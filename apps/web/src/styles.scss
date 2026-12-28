@@ -1,25 +1,62 @@
-/* No web font on purpose: system stacks cost zero requests, so first paint is the prerendered HTML. */
+@font-face {
+  font-family: Manrope;
+  src: url('/fonts/manrope-4.505-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* Arial stretched to Manrope's metrics, so the page does not shift when the font arrives. */
+@font-face {
+  font-family: 'Manrope Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 102.1%;
+  ascent-override: 104.4%;
+  descent-override: 29.4%;
+  line-gap-override: 0%;
+}
+
+@mixin card-front {
+  --bg: #f5f1e6;
+  --surface: #fbf9f2;
+  --text: #1f3d2b;
+  --muted: #56695a;
+  --border: #d8d6c5;
+  --border-strong: #6f8071;
+  --accent: #2e5a3f;
+  --accent-strong: #1f3d2b;
+  --accent-soft: #e2e3d3;
+  --on-accent: #f5f1e6;
+  --danger: #9b2c26;
+  --ridge-far: #ece8da;
+  --ridge-near: #e2e3d3;
+  --tree: #cbd3c2;
+}
+
+@mixin card-back {
+  --bg: #1f3d2b;
+  --surface: #244634;
+  --text: #f5f1e6;
+  --muted: #cbd6c6;
+  --border: #3b5c49;
+  --border-strong: #8fa893;
+  --accent: #b9d3b4;
+  --accent-strong: #f5f1e6;
+  --accent-soft: #2f5540;
+  --on-accent: #1f3d2b;
+  --danger: #f6b1a8;
+  --ridge-far: #244634;
+  --ridge-near: #284c39;
+  --tree: #355c47;
+}
 
 :root {
+  @include card-front;
+
   color-scheme: light dark;
 
-  --bg: #fbfaf7;
-  --surface: #ffffff;
-  --text: #1c2321;
-  --muted: #55605c;
-  --border: #e2e0d8;
-  --accent: #1d6b57;
-  --accent-strong: #154f40;
-  --accent-soft: #e3efe9;
-  --on-accent: #ffffff;
-  --danger: #a3302a;
-
   --font-body:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    Manrope, 'Manrope Fallback', system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
-  --font-display:
-    'Iowan Old Style', 'Palatino Linotype', Charter, 'Bitstream Charter',
-    Georgia, serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --measure: 68ch;
@@ -36,17 +73,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111513;
-    --surface: #181d1b;
-    --text: #e6ebe8;
-    --muted: #a3afaa;
-    --border: #2b3330;
-    --accent: #72cfae;
-    --accent-strong: #9be0c6;
-    --accent-soft: #1b2c26;
-    --on-accent: #0c1a15;
-    --danger: #f2948d;
+    @include card-back;
   }
+}
+
+.card-back {
+  @include card-back;
+
+  background: var(--bg);
+  color: var(--text);
 }
 
 *,
@@ -72,10 +107,9 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   margin: 0 0 var(--space-3);
   text-wrap: balance;
 }
@@ -149,7 +183,17 @@ img {
 }
 
 .page-head {
-  padding-block: var(--space-5) var(--space-3);
+  padding-block: var(--space-5) var(--space-4);
+}
+
+.short-rule::after,
+header.page-head::after {
+  content: '';
+  display: block;
+  width: 3.5rem;
+  height: 2px;
+  margin-top: var(--space-4);
+  background: var(--border-strong);
 }
 
 .lead {
@@ -161,7 +205,7 @@ img {
 .eyebrow {
   font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
   margin-bottom: var(--space-2);
@@ -225,6 +269,7 @@ img {
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   padding: 0.65rem 1.15rem;
   border-radius: var(--radius);
@@ -285,7 +330,9 @@ img {
     --text: #000;
     --muted: #333;
     --border: #bbb;
+    --border-strong: #777;
     --accent: #000;
+    --accent-strong: #000;
     --accent-soft: #fff;
   }
 
@@ -296,6 +343,10 @@ img {
 
   .no-print {
     display: none !important;
+  }
+
+  header.page-head::after {
+    content: none;
   }
 
   a {
