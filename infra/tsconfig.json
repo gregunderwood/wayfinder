@@ -9,6 +9,8 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "noEmit": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
     "types": ["node", "vitest/globals"]
   },
   "include": ["bin/**/*.ts", "lib/**/*.ts", "vitest.config.ts"]

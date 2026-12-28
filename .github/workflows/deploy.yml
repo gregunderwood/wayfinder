@@ -20,80 +20,12 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-env:
-  AWS_REGION: ca-central-1
-  SITE_DOMAIN: underwoodstyles.ca
-  BACKUP_BUCKET: wayfinder-backups-742188596859
-  ALERTS_TOPIC_ARN: arn:aws:sns:ca-central-1:742188596859:wayfinder-alerts
-
-# Actions are pinned by SHA: this job holds AWS credentials, and tags can move.
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    # The host is Graviton (arm64).
-    runs-on: ubuntu-24.04-arm
-    # The AWS deploy role trusts only this environment.
-    environment:
-      name: production
-      url: https://underwoodstyles.ca
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
-
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - id: ecr
-        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
-
-      - name: Find images already built
-        id: images
-        run: |
-          tag=$(git rev-parse HEAD)
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          for image in web api; do
-            # Tags are immutable, so only "not found" means build; any other
-            # error stops the deploy rather than looking like a missing image.
-            if error=$(aws ecr describe-images --repository-name "wayfinder/$image" \
-                 --image-ids imageTag="$tag" 2>&1 >/dev/null); then
-              echo "The $image image for $tag already exists; skipping its build"
-              echo "${image}_exists=true" >> "$GITHUB_OUTPUT"
-            elif ! grep -q ImageNotFoundException <<<"$error"; then
-              echo "$error"
-              exit 1
-            fi
-          done
-
-      - if: steps.images.outputs.web_exists != 'true' || steps.images.outputs.api_exists != 'true'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - if: steps.images.outputs.web_exists != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: Dockerfile.web
-          platforms: linux/arm64
-          push: true
-          tags: ${{ steps.ecr.outputs.registry }}/wayfinder/web:${{ steps.images.outputs.tag }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-
-      - if: steps.images.outputs.api_exists != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: Dockerfile.server
-          platforms: linux/arm64
-          push: true
-          tags: ${{ steps.ecr.outputs.registry }}/wayfinder/api:${{ steps.images.outputs.tag }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-
-      - name: Roll out
-        env:
-          REGISTRY: ${{ steps.ecr.outputs.registry }}
-          IMAGE_TAG: ${{ steps.images.outputs.tag }}
-        run: .github/scripts/deploy-to-host.sh
+    # The same version as nuwa in package.json, which the host scripts come from.
+    uses: gregunderwood/nuwa/.github/workflows/deploy.yml@v0.2.0
+    with:
+      sha: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      environment-url: https://underwoodstyles.ca
+      smoke-check-script: deploy/smoke-check.sh

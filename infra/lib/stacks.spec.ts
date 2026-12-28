@@ -1,9 +1,9 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { createNuwaStacks } from 'nuwa';
+import pinnedLookups from '../cdk.context.json';
+import cdkSettings from '../cdk.json';
 import { CONFIG } from './config';
-import { FoundationStack } from './foundation-stack';
-import { HostStack } from './host-stack';
-import { UptimeStack } from './uptime-stack';
 
 interface SynthesizedTemplates {
   foundation: Template;
@@ -12,32 +12,47 @@ interface SynthesizedTemplates {
 }
 
 function synthesizeTemplates(): SynthesizedTemplates {
-  const app = new App();
-  const homeEnvironment = { account: CONFIG.account, region: CONFIG.region };
-  const foundationStack = new FoundationStack(app, 'Foundation', {
-    env: homeEnvironment,
+  // The feature flags and pinned AMI a deploy uses, so the resource IDs here are production's.
+  const app = new App({
+    context: { ...cdkSettings.context, ...pinnedLookups },
   });
-  const hostStack = new HostStack(app, 'Host', {
-    env: homeEnvironment,
-    webRepository: foundationStack.webRepository,
-    apiRepository: foundationStack.apiRepository,
-    elasticIpAllocationId: foundationStack.elasticIpAllocationId,
-    alerts: foundationStack.alerts,
-    dataVolume: foundationStack.dataVolume,
-  });
-  const uptimeStack = new UptimeStack(app, 'Uptime', {
-    env: { account: CONFIG.account, region: CONFIG.uptimeRegion },
-  });
+  const stacks = createNuwaStacks(app, CONFIG);
   return {
-    foundation: Template.fromStack(foundationStack),
-    host: Template.fromStack(hostStack),
-    uptime: Template.fromStack(uptimeStack),
+    foundation: Template.fromStack(stacks.foundation),
+    host: Template.fromStack(stacks.host),
+    uptime: Template.fromStack(stacks.uptime),
   };
+}
+
+function logicalIdsOf(template: Template, resourceType: string): string[] {
+  return Object.keys(template.findResources(resourceType));
 }
 
 const { foundation, host, uptime } = synthesizeTemplates();
 
-describe('FoundationStack', () => {
+describe('what a deploy must never replace by accident', () => {
+  it.each([
+    ['AWS::Route53::HostedZone', ['ZoneA5DE4B68']],
+    ['AWS::EC2::EIP', ['WebIp']],
+    ['AWS::EC2::Volume', ['DataVolume175940C2']],
+    ['AWS::S3::Bucket', ['BackupBucket26B8E51C']],
+    [
+      'AWS::ECR::Repository',
+      ['WebRepository0EB245C6', 'ApiRepositoryB8378B43'],
+    ],
+    ['AWS::IAM::OIDCProvider', ['GitHubOidcA2A496A3']],
+  ])('keeps the ID of each %s', (resourceType, deployedLogicalIds) => {
+    expect(logicalIdsOf(foundation, resourceType)).toEqual(deployedLogicalIds);
+  });
+
+  it('keeps the host, whose ID ends in a hash of its user data', () => {
+    expect(logicalIdsOf(host, 'AWS::EC2::Instance')).toEqual([
+      'Web3C8945DB1a6a90626a3b9442',
+    ]);
+  });
+});
+
+describe('the foundation stack', () => {
   it('lets only the production environment of this repo assume the deploy role', () => {
     foundation.hasResourceProperties('AWS::IAM::Role', {
       RoleName: 'wayfinder-github-deploy',
@@ -78,7 +93,7 @@ describe('FoundationStack', () => {
     foundation.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
         Statement: Match.arrayWith([
-          Match.objectLike({ Action: 'ecr:DescribeImages' }),
+          Match.objectLike({ Action: Match.arrayWith(['ecr:DescribeImages']) }),
         ]),
       },
     });
@@ -168,7 +183,7 @@ describe('FoundationStack', () => {
   });
 });
 
-describe('HostStack', () => {
+describe('the host stack', () => {
   it('opens only the web ports, and no SSH', () => {
     const securityGroups = host.findResources('AWS::EC2::SecurityGroup');
     const ingressRules = Object.values(securityGroups).flatMap(
@@ -241,7 +256,7 @@ describe('HostStack', () => {
   });
 });
 
-describe('UptimeStack', () => {
+describe('the uptime stack', () => {
   it('checks the public HTTPS site and alarms when it is down', () => {
     uptime.hasResourceProperties('AWS::Route53::HealthCheck', {
       HealthCheckConfig: Match.objectLike({

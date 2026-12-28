@@ -52,6 +52,9 @@ See [docs/Architecture.md](docs/Architecture.md) for full details.
   `/admin/*` is client-only, `noindex`, and excluded from prerender.
 - **Content is DB-backed** (Postgres via TypeORM) behind a single-user admin; until that lands,
   public content is hardcoded TypeScript so the site can go live without a database.
+- **AWS stacks, host scripts and the deploy workflow come from `nuwa`**, pinned to the same version
+  in `package.json` and `.github/workflows/deploy.yml`. Fix them there; `infra/` and `deploy/`
+  hold only wayfinder's settings.
 - **One API client** in the web app, every method typed from `@wayfinder/domain`; HTTP errors are
   handled in exactly one interceptor.
 
