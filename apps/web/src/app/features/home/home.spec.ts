@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { DOCUMENT, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { CONTACT_PATH } from '../../core/site.config';
@@ -11,6 +11,9 @@ const CARD_SERVICES = [
   'AI & Automation',
 ];
 
+const HOME_DESCRIPTION =
+  'Custom Software, IT Infrastructure, IoT Integration and AI & Automation for local businesses and community groups. Greg Underwood, Meadow Creek, BC.';
+
 describe('Home', () => {
   async function renderWithoutProjects(): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
@@ -21,6 +24,27 @@ describe('Home', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('describes the page to search engines and link previews by the four services', async () => {
+    await renderWithoutProjects();
+
+    const description = TestBed.inject(DOCUMENT).querySelector(
+      'meta[name="description"]',
+    );
+    expect(description?.getAttribute('content')).toBe(HOME_DESCRIPTION);
+  });
+
+  it('tells search engines who offers the four services, in the home page’s own words', async () => {
+    await renderWithoutProjects();
+
+    const jsonLd = TestBed.inject(DOCUMENT).getElementById('wf-json-ld');
+    expect(JSON.parse(jsonLd?.textContent ?? '{}')).toMatchObject({
+      '@type': 'Person',
+      jobTitle: 'Software Engineer',
+      description: HOME_DESCRIPTION,
+      knowsAbout: CARD_SERVICES,
+    });
+  });
 
   it('names the four services in the same words as the card', async () => {
     const host = await renderWithoutProjects();

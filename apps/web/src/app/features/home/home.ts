@@ -9,7 +9,7 @@ import type { ProjectSummary } from '@wayfinder/domain';
 import { SERVICES } from '../../content/services';
 import { SeoService } from '../../core/seo.service';
 import { CONTACT_PATH, PERSON } from '../../core/site.config';
-import { buildServicesJsonLd } from '../../core/structured-data';
+import { buildHomePersonJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
 
@@ -141,7 +141,7 @@ export class Home {
       description: HOME_DESCRIPTION,
       path: '/',
       type: 'profile',
-      jsonLd: buildServicesJsonLd(HOME_DESCRIPTION),
+      jsonLd: buildHomePersonJsonLd(HOME_DESCRIPTION),
     });
   }
 }
