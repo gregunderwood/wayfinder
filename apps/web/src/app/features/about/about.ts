@@ -35,8 +35,7 @@ import { SkillMatrix } from '../../shared/skill-matrix';
         </p>
         <p>
           I live in Meadow Creek, in the Kootenays of British Columbia, and work
-          remotely. Outside of work I am the volunteer developer for our
-          <a routerLink="/work/lvcc">community centre</a> and I build the
+          remotely. Outside of work I build the
           <a routerLink="/work/tempestas">control system</a> for my own
           greenhouse.
         </p>

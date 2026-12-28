@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { PROJECT_TAGLINE_MAX_LENGTH } from '@wayfinder/domain';
 import { inject } from 'vitest';
 import {
   isMigrationCommand,
@@ -8,6 +9,8 @@ import {
 } from './migrate';
 import * as migrations from './migrations';
 import { useTestDatabase } from './testing/test-database';
+
+const LOCK_WAIT_TIMEOUT_MS = 4_000;
 
 describe('migration commands', () => {
   const database = useTestDatabase();
@@ -50,30 +53,214 @@ describe('migration commands', () => {
     },
   );
 
-  it('seeds today’s projects as published, and takes only them back out', async () => {
-    const SEEDED_SLUGS = ['gateway', 'lvcc', 'tempestas', 'wayfinder'];
-    const projects = (): Promise<{ slug: string; status: string }[]> =>
-      database.dataSource.query(
-        'SELECT slug, status FROM projects ORDER BY sort_order, slug',
+  describe('the project content migrations', () => {
+    interface ProjectRow {
+      slug: string;
+      status: string;
+      tagline: string;
+      [column: string]: unknown;
+    }
+
+    beforeEach(async () => {
+      // Every test starts on emptied tables, so the seed is taken out and put back first.
+      await revertProjectRefresh();
+      await revertProjectSeed();
+      await applySeedOnly();
+    });
+
+    afterEach(async () => {
+      await runSuccessfully('migrate:run');
+    });
+
+    it('seeds the first projects as published, and takes only them back out', async () => {
+      expect(await slugsAndStatuses()).toEqual([
+        ['gateway', 'published'],
+        ['lvcc', 'published'],
+        ['tempestas', 'published'],
+        ['wayfinder', 'published'],
+      ]);
+
+      await writeProject('written-later');
+      await revertProjectSeed();
+
+      expect(await slugsAndStatuses()).toEqual([['written-later', 'draft']]);
+    });
+
+    it('publishes today’s projects, and keeps the dropped one as a draft', async () => {
+      await runSuccessfully('migrate:run');
+
+      expect(await slugsAndStatuses()).toEqual([
+        ['gateway', 'published'],
+        ['lvcc', 'draft'],
+        ['tempestas', 'published'],
+        ['nuwa', 'published'],
+        ['ptah', 'published'],
+        ['wayfinder', 'published'],
+      ]);
+    });
+
+    it('writes only taglines the admin would accept', async () => {
+      await runSuccessfully('migrate:run');
+
+      for (const { tagline } of await readProjects()) {
+        expect(tagline.length).toBeLessThanOrEqual(PROJECT_TAGLINE_MAX_LENGTH);
+      }
+    });
+
+    it('leaves an edited Gateway alone, and reverts every other row to what the admin last saved', async () => {
+      await editInTheAdmin('gateway', { name: 'Gateway, renamed' });
+      await editInTheAdmin('tempestas', { tagline: 'Edited before.' });
+      await editInTheAdmin('lvcc', { body_markdown: 'Edited before.' });
+      await writeProject('nuwa');
+      await writeProject('written-by-hand');
+      const beforeRefresh = await readProjects();
+
+      await runSuccessfully('migrate:run');
+
+      const untouchedSlugs = ['gateway', 'written-by-hand'];
+      expect(await readProjects(untouchedSlugs)).toEqual(
+        beforeRefresh.filter(({ slug }) => untouchedSlugs.includes(slug)),
       );
-    const runCommand = (command: string): Promise<number> =>
-      runMigrationCommand(command, testDatabaseEnv);
-    // Every test starts on emptied tables, so the seed is taken out and put back first.
-    expect(await runCommand('migrate:revert')).toBe(SUCCESS_EXIT_CODE);
-    expect(await runCommand('migrate:run')).toBe(SUCCESS_EXIT_CODE);
+      await runSuccessfully('migrate:revert');
+      expect(await readProjects()).toEqual(beforeRefresh);
+    });
 
-    expect(await projects()).toEqual(
-      SEEDED_SLUGS.map((slug) => ({ slug, status: 'published' })),
-    );
+    it('reverts to the text before it, even over later admin changes, but never over Gateway', async () => {
+      const beforeRefresh = await readProjects();
+      await runSuccessfully('migrate:run');
+      await editInTheAdmin('gateway', { tagline: 'Edited after.' });
+      await editInTheAdmin('wayfinder', { tagline: 'Edited after.' });
+      await editInTheAdmin('lvcc', { slug: 'community-centre' });
+      await database.dataSource.query(
+        "DELETE FROM projects WHERE slug = 'tempestas'",
+      );
+      const editedGateway = await readProjects(['gateway']);
 
-    await database.dataSource.query(
-      "INSERT INTO projects (slug, name, tagline, kind, role, period, body_markdown, sort_order) VALUES ('written-later', 'Later', 'Later.', 'personal', 'Sole developer', '2027', 'Later.', 9)",
-    );
-    expect(await runCommand('migrate:revert')).toBe(SUCCESS_EXIT_CODE);
-    expect(await projects()).toEqual([
-      { slug: 'written-later', status: 'draft' },
-    ]);
-    expect(await runCommand('migrate:run')).toBe(SUCCESS_EXIT_CODE);
+      await runSuccessfully('migrate:revert');
+
+      expect(await readProjects()).toEqual([
+        ...editedGateway,
+        ...beforeRefresh.filter(({ slug }) => slug !== 'gateway'),
+      ]);
+    });
+
+    it('runs again after a restored backup leaves the old copy behind, and reverts to the restored rows', async () => {
+      await database.dataSource.query(
+        'CREATE TABLE backed_up_projects AS SELECT * FROM projects',
+      );
+      await runSuccessfully('migrate:run');
+      await restoreBackedUpProjects();
+      await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
+      const restored = await readProjects();
+
+      await runSuccessfully('migrate:run');
+      await runSuccessfully('migrate:revert');
+
+      expect(await readProjects()).toEqual(restored);
+    });
+
+    it('lets one of two waiting runs apply it, and keeps the only copy of the earlier rows', async () => {
+      const beforeRefresh = await readProjects();
+      const lockHolder = database.dataSource.createQueryRunner();
+      await lockHolder.startTransaction();
+      await lockHolder.query('LOCK TABLE projects IN SHARE ROW EXCLUSIVE MODE');
+      const bothRuns = Promise.allSettled([
+        runMigrationCommand('migrate:run', testDatabaseEnv),
+        runMigrationCommand('migrate:run', testDatabaseEnv),
+      ]);
+      try {
+        await vi.waitFor(
+          async () => expect(await countRunsWaitingForALock()).toBe(2),
+          { timeout: LOCK_WAIT_TIMEOUT_MS },
+        );
+      } finally {
+        await lockHolder.rollbackTransaction();
+        await lockHolder.release();
+      }
+
+      const outcomes = await bothRuns;
+      const refusals = outcomes.filter(
+        (outcome) => outcome.status === 'rejected',
+      );
+      expect(refusals.map(({ reason }) => String(reason))).toEqual([
+        expect.stringContaining('already applied by another run'),
+      ]);
+      await runSuccessfully('migrate:revert');
+      expect(await readProjects()).toEqual(beforeRefresh);
+    });
+
+    async function countRunsWaitingForALock(): Promise<number> {
+      const waiting: unknown[] = await database.dataSource.query(
+        "SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      return waiting.length;
+    }
+
+    async function restoreBackedUpProjects(): Promise<void> {
+      await database.dataSource.query('DELETE FROM projects');
+      await database.dataSource.query(
+        'INSERT INTO projects SELECT * FROM backed_up_projects',
+      );
+      await database.dataSource.query('DROP TABLE backed_up_projects');
+      await database.dataSource.query(
+        "DELETE FROM migrations WHERE name = 'RefreshProjects1798488699579'",
+      );
+    }
+
+    async function runSuccessfully(command: string): Promise<void> {
+      expect(await runMigrationCommand(command, testDatabaseEnv)).toBe(
+        SUCCESS_EXIT_CODE,
+      );
+    }
+
+    const revertProjectRefresh = (): Promise<void> =>
+      runSuccessfully('migrate:revert');
+    const revertProjectSeed = (): Promise<void> =>
+      runSuccessfully('migrate:revert');
+
+    async function applySeedOnly(): Promise<void> {
+      const seed = new migrations.SeedProjects1793340727145();
+      const queryRunner = database.dataSource.createQueryRunner();
+      try {
+        await seed.up(queryRunner);
+        await queryRunner.query(
+          'INSERT INTO migrations (timestamp, name) VALUES ($1, $2)',
+          [1793340727145, seed.name],
+        );
+      } finally {
+        await queryRunner.release();
+      }
+    }
+
+    function readProjects(slugs?: string[]): Promise<ProjectRow[]> {
+      return database.dataSource.query(
+        'SELECT * FROM projects WHERE $1::text[] IS NULL OR slug = ANY($1) ORDER BY sort_order, slug',
+        [slugs ?? null],
+      );
+    }
+
+    async function slugsAndStatuses(): Promise<[string, string][]> {
+      return (await readProjects()).map(({ slug, status }) => [slug, status]);
+    }
+
+    async function editInTheAdmin(
+      slug: string,
+      changes: Record<string, string>,
+    ): Promise<void> {
+      await database.dataSource.query(
+        `UPDATE projects SET ${Object.keys(changes)
+          .map((column, index) => `${column} = $${index + 2}`)
+          .join(', ')}, updated_at = now() WHERE slug = $1`,
+        [slug, ...Object.values(changes)],
+      );
+    }
+
+    async function writeProject(slug: string): Promise<void> {
+      await database.dataSource.query(
+        "INSERT INTO projects (slug, name, tagline, kind, role, period, body_markdown, sort_order) VALUES ($1, 'Later', 'Later.', 'personal', 'Sole developer', '2027', 'Later.', 9)",
+        [slug],
+      );
+    }
   });
 
   it('reverts every migration and applies them all again', async () => {

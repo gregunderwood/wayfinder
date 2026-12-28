@@ -20,8 +20,8 @@ import { ProjectCard } from '../../shared/project-card';
       <p class="eyebrow">Work</p>
       <h1>Things I’ve built</h1>
       <p class="lead">
-        Systems I designed and wrote — at work, as a volunteer, and for myself.
-        The rest of my history is on the <a routerLink="/resume">résumé</a>.
+        Systems I designed and wrote, at work and for myself. The rest of my
+        history is on the <a routerLink="/resume">résumé</a>.
       </p>
     </header>
     <section class="wrap section">
@@ -52,7 +52,7 @@ export class WorkList {
     inject(SeoService).set({
       title: 'Work',
       description:
-        'Projects by Greg Underwood: the Gateway single sign-on portal, a community-centre platform with AI-drafted meeting minutes, and a multi-node greenhouse controller.',
+        'Projects by Greg Underwood: the Gateway single sign-on portal, a greenhouse control system, and the tools he builds and deploys software with.',
       path: '/work',
     });
   }
