@@ -13,6 +13,21 @@ const KEY_ID_LENGTH = 8;
 const FORMAT_VERSION = 'v1';
 const KEY_PATTERN = /^[0-9a-f]{64}$/i;
 
+export enum DecryptionFailure {
+  WrongKey = 'wrong key',
+  UnknownFormat = 'unknown format',
+  FailedAuthentication = 'failed authentication',
+}
+
+export class DecryptionError extends Error {
+  constructor(
+    readonly failure: DecryptionFailure,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export interface EncryptedValue {
   keyId: string;
   iv: Buffer;
@@ -47,12 +62,24 @@ export class DataCipher {
   }
 
   decrypt(storedValue: string): string {
-    const { keyId, iv, authTag, ciphertext } = parse(storedValue);
-    if (keyId !== this.keyId) {
-      throw new Error(
-        `Value was encrypted with key ${keyId}, but the current key is ${this.keyId}`,
+    const encryptedValue = parse(storedValue);
+    if (encryptedValue.keyId !== this.keyId) {
+      throw new DecryptionError(
+        DecryptionFailure.WrongKey,
+        `Value was encrypted with key ${encryptedValue.keyId}, but the current key is ${this.keyId}`,
       );
     }
+    try {
+      return this.open(encryptedValue);
+    } catch {
+      throw new DecryptionError(
+        DecryptionFailure.FailedAuthentication,
+        'Value was changed after it was encrypted',
+      );
+    }
+  }
+
+  private open({ iv, authTag, ciphertext }: EncryptedValue): string {
     const decipher = createDecipheriv(ALGORITHM, this.key, iv);
     decipher.setAuthTag(authTag);
     return Buffer.concat([
@@ -89,7 +116,10 @@ function serialise({ keyId, iv, authTag, ciphertext }: EncryptedValue): string {
 function parse(storedValue: string): EncryptedValue {
   const [version, keyId, iv, authTag, ciphertext] = storedValue.split(':');
   if (version !== FORMAT_VERSION || !keyId || !iv || !authTag || !ciphertext) {
-    throw new Error('Not a value produced by DataCipher');
+    throw new DecryptionError(
+      DecryptionFailure.UnknownFormat,
+      'Not a value produced by DataCipher',
+    );
   }
   return {
     keyId,

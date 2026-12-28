@@ -1,5 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
-import type { SendContactMessagePayload } from '@wayfinder/domain';
+import { Logger, NotFoundException } from '@nestjs/common';
+import type {
+  ContactMessage,
+  SendContactMessagePayload,
+} from '@wayfinder/domain';
 import { useTestDatabase } from '../../testing/test-database';
 import {
   OTHER_DATA_ENCRYPTION_KEY,
@@ -9,6 +12,7 @@ import { DataCipher } from '../common/data-cipher';
 import { ContactMessagesService } from './contact-messages.service';
 import { ContactMessageEntity } from './models';
 
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 const MISSING_ID = '7d3c1f9e-8a52-4b7e-9c11-2f6a0d4e5b83';
 
 function aMessage(
@@ -50,11 +54,11 @@ describe('ContactMessagesService', () => {
 
     const listed = await messages.listNewestFirst();
 
-    expect(listed.map(({ message }) => message)).toEqual([
-      'third',
-      'second',
-      'first',
-    ]);
+    expect(listed).toEqual(
+      ['third', 'second', 'first'].map((message) =>
+        expect.objectContaining({ message }),
+      ),
+    );
   });
 
   it('returns markup exactly as it was typed', async () => {
@@ -63,15 +67,104 @@ describe('ContactMessagesService', () => {
 
     const [listed] = await messages.listNewestFirst();
 
-    expect(listed.message).toBe(message);
+    expect(listed).toEqual(expect.objectContaining({ message }));
   });
 
-  it('cannot read a message with another key', async () => {
-    await receiveOne();
+  describe('with a message it cannot decrypt', () => {
+    let logged: string[];
 
-    await expect(
-      serviceUsing(OTHER_DATA_ENCRYPTION_KEY).listNewestFirst(),
-    ).rejects.toThrow('Value was encrypted with key');
+    beforeEach(() => {
+      logged = [];
+      vi.spyOn(Logger.prototype, 'error').mockImplementation((entry) => {
+        logged.push(String(entry));
+      });
+    });
+
+    async function receiveUnreadable(): Promise<string> {
+      await serviceUsing(OTHER_DATA_ENCRYPTION_KEY).receive(aMessage());
+      const [{ id }] = await messages.listNewestFirst();
+      logged = [];
+      return id;
+    }
+
+    function unreadable(id: string): ContactMessage {
+      return {
+        id,
+        isReadable: false,
+        receivedAt: expect.stringMatching(ISO_TIMESTAMP),
+        isRead: false,
+        isArchived: false,
+      };
+    }
+
+    it('lists it as unreadable among the ones it can read', async () => {
+      await messages.receive(aMessage({ message: 'before' }));
+      const id = await receiveUnreadable();
+      await messages.receive(aMessage({ message: 'after' }));
+
+      expect(await messages.listNewestFirst()).toEqual([
+        expect.objectContaining({ isReadable: true, message: 'after' }),
+        unreadable(id),
+        expect.objectContaining({ isReadable: true, message: 'before' }),
+      ]);
+    });
+
+    it.each([
+      'encrypted_name',
+      'encrypted_email',
+      'encrypted_phone',
+      'encrypted_message',
+    ])(
+      'logs only its id and the kind of failure when %s is damaged',
+      async (column) => {
+        await messages.receive(aMessage({ phone: '555 0100' }));
+        const [{ id }] = await messages.listNewestFirst();
+        await database.dataSource.query(
+          `UPDATE contact_messages SET ${column} = 'damaged'`,
+        );
+
+        expect(await messages.listNewestFirst()).toEqual([unreadable(id)]);
+        expect(logged).toEqual([
+          `Contact message ${id} cannot be decrypted: unknown format`,
+        ]);
+      },
+    );
+
+    it('says when the key is the reason', async () => {
+      const id = await receiveUnreadable();
+
+      await messages.listNewestFirst();
+
+      expect(logged).toEqual([
+        `Contact message ${id} cannot be decrypted: wrong key`,
+      ]);
+    });
+
+    it('still marks it read, archives it and deletes it', async () => {
+      const id = await receiveUnreadable();
+
+      const changed = await messages.update(id, {
+        isRead: true,
+        isArchived: true,
+      });
+
+      expect(changed).toEqual({
+        ...unreadable(id),
+        isRead: true,
+        isArchived: true,
+      });
+      await messages.remove(id);
+      expect(await messages.listNewestFirst()).toEqual([]);
+    });
+
+    it('does not pass another fault off as an unreadable message', async () => {
+      await receiveOne();
+      vi.spyOn(DataCipher.prototype, 'decrypt').mockImplementation(() => {
+        throw new TypeError('a programming mistake');
+      });
+
+      await expect(messages.listNewestFirst()).rejects.toThrow(TypeError);
+    });
   });
 
   it('changes only the flag it is given, in either direction', async () => {

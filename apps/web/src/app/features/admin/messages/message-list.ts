@@ -49,7 +49,9 @@ interface MessageGroup {
               >
                 <div class="heading-row">
                   <h3 [id]="'from-' + message.id">
-                    {{ message.name }}
+                    {{
+                      message.isReadable ? message.name : 'Unreadable message'
+                    }}
                     @if (!message.isRead) {
                       <span class="badge">Unread</span>
                     }
@@ -58,13 +60,23 @@ interface MessageGroup {
                     message.receivedAt | date: 'MMM d, y, h:mm a'
                   }}</time>
                 </div>
-                <p class="reply-to">
-                  <a [href]="mailtoLink(message.email)">{{ message.email }}</a>
-                  @if (message.phone) {
-                    <span> · {{ message.phone }}</span>
-                  }
-                </p>
-                <p class="text">{{ message.message }}</p>
+                @if (message.isReadable) {
+                  <p class="reply-to">
+                    <a [href]="mailtoLink(message.email)">{{
+                      message.email
+                    }}</a>
+                    @if (message.phone) {
+                      <span> · {{ message.phone }}</span>
+                    }
+                  </p>
+                  <p class="text">{{ message.message }}</p>
+                } @else {
+                  <p class="unreadable">
+                    This message is stored, but it cannot be decrypted. If the
+                    encryption key was changed, putting the old key back makes
+                    it readable again. Deleting it is permanent.
+                  </p>
+                }
                 <div class="actions">
                   @if (confirmingDeleteOf() === message.id) {
                     <button
@@ -148,6 +160,10 @@ interface MessageGroup {
     .reply-to {
       margin-block: var(--space-1) var(--space-3);
     }
+    .unreadable {
+      max-width: var(--measure);
+      margin-block: var(--space-2) 0;
+    }
     .text {
       max-width: var(--measure);
       margin: 0;
@@ -210,8 +226,8 @@ export class MessageList {
     if (await this.change(message, { isArchived })) {
       this.announce(
         isArchived
-          ? `Archived the message from ${message.name}.`
-          : `Moved the message from ${message.name} to the inbox.`,
+          ? `Archived ${describeMessage(message)}.`
+          : `Moved ${describeMessage(message)} to the inbox.`,
       );
     }
   }
@@ -225,7 +241,7 @@ export class MessageList {
     });
     this.confirmingDeleteOf.set(null);
     if (wasDeleted) {
-      this.announce(`Deleted the message from ${message.name}.`);
+      this.announce(`Deleted ${describeMessage(message)}.`);
     }
   }
 
@@ -269,4 +285,10 @@ export class MessageList {
     this.outcomeMessage.set(outcome);
     this.outcome().nativeElement.focus();
   }
+}
+
+function describeMessage(message: ContactMessage): string {
+  return message.isReadable
+    ? `the message from ${message.name}`
+    : 'the unreadable message';
 }

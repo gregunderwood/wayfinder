@@ -360,7 +360,7 @@ Caddy and TLS.
 - `/about` and `/resume` are unaffected by an API outage, and the web container's healthcheck
   fetches `/about`, so an API outage does not mark the web container unhealthy.
 
-**Caching.** No `Cache-Control` header is added. The design proposed `max-age=60` with
+**Caching.** Public pages carry no `Cache-Control` header. The design proposed `max-age=60` with
 `stale-while-revalidate`, but nothing shared sits in front of the site to absorb a burst, so the
 header would only show the admin a stale page after an edit. Revisit if a CDN is added.
 
@@ -382,16 +382,25 @@ how long it is and whether it was handled. The visitor's address is not stored.
 
 **Endpoints.**
 
-| Method and path                          | Who    | Returns                                                          |
-| ---------------------------------------- | ------ | ---------------------------------------------------------------- |
-| `POST /api/contact-messages`             | Public | 201 with no body; 400 `ValidationFailed`; 429 `RateLimited`      |
-| `GET /api/admin/contact-messages`        | Admin  | Every message, archived included, newest first                   |
-| `PATCH /api/admin/contact-messages/:id`  | Admin  | 200; takes `isRead` and `isArchived` only; 404 for an unknown id |
-| `DELETE /api/admin/contact-messages/:id` | Admin  | 204, and the row is gone; 404 for an unknown id                  |
+| Method and path                          | Who    | Returns                                                                |
+| ---------------------------------------- | ------ | ---------------------------------------------------------------------- |
+| `POST /api/contact-messages`             | Public | 201 with no body; 400 `ValidationFailed`; 429 `RateLimited`            |
+| `GET /api/admin/contact-messages`        | Admin  | Every message, archived included, newest first, unreadable ones marked |
+| `PATCH /api/admin/contact-messages/:id`  | Admin  | 200; takes `isRead` and `isArchived` only; 404 for an unknown id       |
+| `DELETE /api/admin/contact-messages/:id` | Admin  | 204, and the row is gone; 404 for an unknown id                        |
 
 **Nothing typed is ever logged.** Values are encrypted before they reach TypeORM, so a failed
 query carries only ciphertext; validation messages name the field and the rule, never the value;
 and the exception filter logs only 5xx errors. `contact.api.spec.ts` checks all of it.
+
+**A message that cannot be decrypted** does not hide the others. It is answered with
+`isReadable: false` and its arrival time, and none of what was typed; the admin lists it as
+unreadable, and it can still be marked, archived and deleted. The API logs its id and the kind of
+failure (`DecryptionFailure`), nothing else. If the key was changed, restoring the old one makes
+the message readable again.
+
+**No response under `/api/admin` may be stored.** `configureApp` puts `Cache-Control: no-store` on
+all of them, refusals included, so a browser keeps no copy of a decrypted message on disk.
 
 **Spam.** Five messages per visitor per ten minutes, both numbers shared through
 `@wayfinder/domain` so the form can say how long to wait. Refused and trapped attempts count too.

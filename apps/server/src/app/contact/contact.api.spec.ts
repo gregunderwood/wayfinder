@@ -86,6 +86,7 @@ describe('contact messages API', () => {
         {
           ...TYPED,
           id: expect.any(String),
+          isReadable: true,
           receivedAt: expect.any(String),
           isRead: false,
           isArchived: false,
@@ -257,6 +258,18 @@ describe('contact messages API', () => {
       );
     });
 
+    it.each(['/admin/contact-messages', '/admin/projects'])(
+      'tells the browser to keep no copy of %s',
+      async (path) => {
+        const signedIn = await send('GET', path, { cookies: adminCookies });
+        const signedOut = await send('GET', path);
+
+        expect([signedIn.status, signedOut.status]).toEqual([200, 401]);
+        expect(signedIn.cacheControl).toBe('no-store');
+        expect(signedOut.cacheControl).toBe('no-store');
+      },
+    );
+
     it('offers visitors no way to read messages', async () => {
       expect((await send('GET', '/contact-messages')).status).toBe(404);
     });
@@ -314,6 +327,35 @@ describe('contact messages API', () => {
 
       expect(deleted.status).toBe(204);
       expect(await countRows()).toBe(0);
+    });
+
+    it('answers normally for a message it cannot decrypt, until it is deleted', async () => {
+      const { id } = await receiveMessage();
+      await sendMessage();
+      await database.dataSource.query(
+        "UPDATE contact_messages SET encrypted_name = 'damaged' WHERE id = $1",
+        [id],
+      );
+      const path = `/admin/contact-messages/${id}`;
+
+      const listed = await listMessages();
+      const read = await send('PATCH', path, {
+        cookies: adminCookies,
+        body: { isRead: true },
+      });
+      const deleted = await send('DELETE', path, { cookies: adminCookies });
+
+      expect(listed.map(({ isReadable }) => isReadable)).toEqual([true, false]);
+      expect(read.status).toBe(200);
+      expect(read.body).toEqual({
+        id,
+        isReadable: false,
+        receivedAt: expect.any(String),
+        isRead: true,
+        isArchived: false,
+      });
+      expect(deleted.status).toBe(204);
+      expect(await listMessages()).toHaveLength(1);
     });
 
     it('rejects an id that is not a UUID before touching the database', async () => {

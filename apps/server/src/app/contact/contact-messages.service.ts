@@ -1,17 +1,25 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   ApiErrorCode,
   type ContactMessage,
+  type ReadableContactMessage,
   type SendContactMessagePayload,
   type UpdateContactMessagePayload,
 } from '@wayfinder/domain';
 import { Repository } from 'typeorm';
-import { DataCipher } from '../common/data-cipher';
+import { DataCipher, DecryptionError } from '../common/data-cipher';
 import { ContactMessageEntity } from './models';
+
+type TypedBySender = Pick<
+  ReadableContactMessage,
+  'name' | 'email' | 'phone' | 'message'
+>;
 
 @Injectable()
 export class ContactMessagesService {
+  private readonly logger = new Logger(ContactMessagesService.name);
+
   constructor(
     @InjectRepository(ContactMessageEntity)
     private readonly messages: Repository<ContactMessageEntity>,
@@ -57,17 +65,33 @@ export class ContactMessagesService {
   }
 
   private toContactMessage(message: ContactMessageEntity): ContactMessage {
-    return {
+    const stored = {
       id: message.id,
+      receivedAt: message.createdAt.toISOString(),
+      isRead: message.isRead,
+      isArchived: message.isArchived,
+    };
+    try {
+      return { ...stored, isReadable: true, ...this.decryptTyped(message) };
+    } catch (error) {
+      if (!(error instanceof DecryptionError)) {
+        throw error;
+      }
+      this.logger.error(
+        `Contact message ${message.id} cannot be decrypted: ${error.failure}`,
+      );
+      return { ...stored, isReadable: false };
+    }
+  }
+
+  private decryptTyped(message: ContactMessageEntity): TypedBySender {
+    return {
       name: this.cipher.decrypt(message.encryptedName),
       email: this.cipher.decrypt(message.encryptedEmail),
       ...(message.encryptedPhone && {
         phone: this.cipher.decrypt(message.encryptedPhone),
       }),
       message: this.cipher.decrypt(message.encryptedMessage),
-      receivedAt: message.createdAt.toISOString(),
-      isRead: message.isRead,
-      isArchived: message.isArchived,
     };
   }
 }

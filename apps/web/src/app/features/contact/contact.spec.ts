@@ -22,7 +22,7 @@ describe('Contact', () => {
   let host: HTMLElement;
   let backend: HttpTestingController;
 
-  beforeEach(async () => {
+  async function render(): Promise<void> {
     TestBed.configureTestingModule({
       imports: [Contact],
       providers: [
@@ -37,12 +37,19 @@ describe('Contact', () => {
     host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
     await fixture.whenStable();
-  });
+  }
+
+  beforeEach(render);
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     host.remove();
     backend.verify();
   });
+
+  function submitButton(): HTMLButtonElement | null {
+    return host.querySelector('button[type="submit"]');
+  }
 
   function field(name: string): HTMLInputElement {
     const input = host.querySelector<HTMLInputElement>(`#contact-${name}`);
@@ -195,6 +202,19 @@ describe('Contact', () => {
       expect(host.textContent).toContain('Your message was sent.');
     },
   );
+
+  it('can be sent once Angular runs in the browser', () => {
+    expect(submitButton()?.disabled).toBe(false);
+  });
+
+  it('cannot be sent from the prerendered page, before Angular takes over', async () => {
+    host.remove();
+    TestBed.resetTestingModule();
+    vi.stubGlobal('ngServerMode', true);
+    await render();
+
+    expect(submitButton()?.disabled).toBe(true);
+  });
 
   it('sends once however often the button is pressed', async () => {
     fillIn(TYPED);

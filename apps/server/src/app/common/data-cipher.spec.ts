@@ -2,7 +2,11 @@ import {
   OTHER_DATA_ENCRYPTION_KEY,
   TEST_DATA_ENCRYPTION_KEY,
 } from '../../testing/test-secrets';
-import { DataCipher, readDataEncryptionKey } from './data-cipher';
+import {
+  DataCipher,
+  DecryptionFailure,
+  readDataEncryptionKey,
+} from './data-cipher';
 
 describe('DataCipher', () => {
   const cipher = new DataCipher(TEST_DATA_ENCRYPTION_KEY);
@@ -35,7 +39,11 @@ describe('DataCipher', () => {
       flippedCiphertext.toString('base64'),
     ].join(':');
 
-    expect(() => cipher.decrypt(tampered)).toThrow();
+    expect(() => cipher.decrypt(tampered)).toThrow(
+      expect.objectContaining({
+        failure: DecryptionFailure.FailedAuthentication,
+      }),
+    );
   });
 
   it('names the key that is missing rather than decrypting with the wrong one', () => {

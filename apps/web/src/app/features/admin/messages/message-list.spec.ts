@@ -6,15 +6,22 @@ import {
 import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { ContactMessage } from '@wayfinder/domain';
+import type {
+  ContactMessage,
+  ReadableContactMessage,
+  UnreadableContactMessage,
+} from '@wayfinder/domain';
 import { apiErrorInterceptor } from '../../../core/api-error.interceptor';
 import { MessageList } from './message-list';
 
 const MESSAGES_URL = '/api/admin/contact-messages';
 
-function aMessage(overrides: Partial<ContactMessage> = {}): ContactMessage {
+function aMessage(
+  overrides: Partial<ReadableContactMessage> = {},
+): ContactMessage {
   return {
     id: 'ada',
+    isReadable: true,
     name: 'Ada Example',
     email: 'ada@example.com',
     message: 'Could you build a booking app for our hall?',
@@ -24,6 +31,14 @@ function aMessage(overrides: Partial<ContactMessage> = {}): ContactMessage {
     ...overrides,
   };
 }
+
+const UNREADABLE_MESSAGE: UnreadableContactMessage = {
+  id: 'damaged',
+  isReadable: false,
+  receivedAt: '2026-11-01T09:00:00.000Z',
+  isRead: true,
+  isArchived: false,
+};
 
 describe('MessageList', () => {
   let fixture: ComponentFixture<MessageList>;
@@ -58,8 +73,11 @@ describe('MessageList', () => {
     await fixture.whenStable();
   }
 
-  async function press(label: string): Promise<void> {
-    const button = Array.from(host.querySelectorAll('button')).find(
+  async function press(
+    label: string,
+    container: Element | null = host,
+  ): Promise<void> {
+    const button = Array.from(container?.querySelectorAll('button') ?? []).find(
       ({ textContent }) => textContent?.trim() === label,
     );
     if (!button) throw new Error(`no ${label} button`);
@@ -148,6 +166,30 @@ describe('MessageList', () => {
     await settle();
 
     expect(namesIn('inbox')).toEqual([]);
+  });
+
+  it('shows when an unreadable message arrived, beside the others, and deletes it', async () => {
+    await render([aMessage({ isRead: true }), UNREADABLE_MESSAGE]);
+
+    expect(namesIn('inbox')).toEqual(['Ada Example', 'Unreadable message']);
+    const unreadable = host.querySelector('[aria-labelledby="from-damaged"]');
+    expect(unreadable?.querySelector('time')?.getAttribute('datetime')).toBe(
+      UNREADABLE_MESSAGE.receivedAt,
+    );
+    expect(unreadable?.textContent).toContain('cannot be decrypted');
+    expect(unreadable?.querySelector('a')).toBeNull();
+
+    await press('Delete…', unreadable);
+    await press('Delete for good', unreadable);
+    backend
+      .expectOne(`${MESSAGES_URL}/damaged`)
+      .flush(null, { status: 204, statusText: '' });
+    await settle();
+
+    expect(namesIn('inbox')).toEqual(['Ada Example']);
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(
+      'Deleted the unreadable message.',
+    );
   });
 
   it('keeps the message and says why when deleting fails', async () => {
