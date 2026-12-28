@@ -28,8 +28,8 @@ browser ──► Caddy (TLS) ──► web  (Angular SSR, Express)  ──► /
   server-rendered per request from the API; the rest are prerendered at build time. `/admin/*` is
   client-rendered, `noindex`, and never prerendered.
 - **`apps/server`** — NestJS 11 under `/api`. Public endpoints are read-only and return published
-  rows only. Every write is admin-guarded, with two deliberate public exceptions: `POST /contact`
-  and `POST /testimonials` (which lands as `pending`).
+  rows only. Every write is admin-guarded, with two deliberate public exceptions: `POST /contact-messages`
+  and, once built, `POST /testimonials` (which lands as `pending`).
 - **`libs/domain`** — interfaces, enums and consts shared by both. The only thing either app may
   import from another project.
 

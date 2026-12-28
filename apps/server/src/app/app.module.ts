@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { GLOBAL_RATE_LIMIT } from './auth/session';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import { JsonOnlyWritesGuard } from './common/json-only-writes.guard';
+import { ContactModule } from './contact/contact.module';
 import { HealthModule } from './health/health.module';
 import { ProjectsModule } from './projects/projects.module';
 
@@ -23,6 +24,7 @@ import { ProjectsModule } from './projects/projects.module';
     HealthModule,
     AuthModule,
     ProjectsModule,
+    ContactModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

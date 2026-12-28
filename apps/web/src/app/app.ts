@@ -57,7 +57,6 @@ import { Landscape } from './shared/landscape';
                 >
               </li>
             }
-            <li><a [href]="'mailto:' + person.email">Contact</a></li>
           </ul>
         </nav>
       </div>
@@ -202,6 +201,7 @@ export class App {
     { path: '/work', label: 'Work' },
     { path: '/about', label: 'About' },
     { path: '/resume', label: 'Résumé' },
+    { path: '/contact', label: 'Contact' },
   ];
 
   constructor() {

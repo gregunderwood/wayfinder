@@ -7,10 +7,13 @@ import { Injectable, inject } from '@angular/core';
 import type {
   AdminProfile,
   AdminProject,
+  ContactMessage,
   CreateProjectPayload,
   LoginPayload,
   Project,
   ProjectSummary,
+  SendContactMessagePayload,
+  UpdateContactMessagePayload,
   UpdateProjectPayload,
 } from '@wayfinder/domain';
 import { firstValueFrom, type Observable } from 'rxjs';
@@ -35,6 +38,12 @@ export class ApiService {
       this.http.get<Project>(
         `${API_PATH}/projects/${encodeURIComponent(slug)}`,
       ),
+    );
+  }
+
+  sendContactMessage(payload: SendContactMessagePayload): Promise<void> {
+    return this.send(
+      this.http.post<void>(`${API_PATH}/contact-messages`, payload),
     );
   }
 
@@ -107,6 +116,32 @@ export class ApiService {
   deleteProject(id: string): Promise<void> {
     return this.send(
       this.http.delete<void>(`${API_PATH}/admin/projects/${id}`, {
+        body: EMPTY_JSON_BODY,
+      }),
+    );
+  }
+
+  listContactMessages(): Promise<ContactMessage[]> {
+    return this.send(
+      this.http.get<ContactMessage[]>(`${API_PATH}/admin/contact-messages`),
+    );
+  }
+
+  updateContactMessage(
+    id: string,
+    payload: UpdateContactMessagePayload,
+  ): Promise<ContactMessage> {
+    return this.send(
+      this.http.patch<ContactMessage>(
+        `${API_PATH}/admin/contact-messages/${id}`,
+        payload,
+      ),
+    );
+  }
+
+  deleteContactMessage(id: string): Promise<void> {
+    return this.send(
+      this.http.delete<void>(`${API_PATH}/admin/contact-messages/${id}`, {
         body: EMPTY_JSON_BODY,
       }),
     );

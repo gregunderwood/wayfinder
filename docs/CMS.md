@@ -32,13 +32,16 @@ Built:
 - [../libs/domain/src/lib/auth/auth.model.ts](../libs/domain/src/lib/auth/auth.model.ts) — `LoginPayload`, `AdminProfile`
 - [../apps/server/src/app/projects/](../apps/server/src/app/projects/) — module, `projects.controller.ts` (public), `admin-projects.controller.ts`, service, `models.ts`, `dto/` (the field rules both payloads share)
 - [../libs/domain/src/lib/projects/project.model.ts](../libs/domain/src/lib/projects/project.model.ts) — `Project`, `AdminProject`, the payloads, the slug and tagline limits
+- [../apps/server/src/app/contact/](../apps/server/src/app/contact/) — module, `contact-messages.controller.ts` (public), `admin-contact-messages.controller.ts`, service (the encryption and the spam trap), `models.ts`, `dto/`
+- [../libs/domain/src/lib/contact/contact-message.model.ts](../libs/domain/src/lib/contact/contact-message.model.ts) — `ContactMessage`, the payloads, the field limits and the rate limit
 
 - [../apps/web/src/app/core/api.service.ts](../apps/web/src/app/core/api.service.ts) — the only caller of `HttpClient`
 - [../apps/web/src/app/core/api-error.interceptor.ts](../apps/web/src/app/core/api-error.interceptor.ts) and [api-request-error.ts](../apps/web/src/app/core/api-request-error.ts) — the one place HTTP errors are handled, and the `ApiRequestError` components see
 - [../apps/web/src/app/core/internal-api.backend.ts](../apps/web/src/app/core/internal-api.backend.ts) — sends SSR's `/api` calls to the API container
 - [../apps/web/src/app/core/page-data.ts](../apps/web/src/app/core/page-data.ts) and [features/work/project-resolvers.ts](../apps/web/src/app/features/work/project-resolvers.ts) — page data and its status codes
 - [../apps/web/src/app/core/auth/](../apps/web/src/app/core/auth/) — `AdminSession`, `adminGuard`, `SessionRefresher`, `admin-paths.ts` (`safeReturnUrl`)
-- [../apps/web/src/app/features/admin/](../apps/web/src/app/features/admin/) — `login`, `admin-shell`, `projects/` (list, editor, `project-form.ts`)
+- [../apps/web/src/app/features/admin/](../apps/web/src/app/features/admin/) — `login`, `admin-shell`, `projects/` (list, editor, `project-form.ts`), `messages/`
+- [../apps/web/src/app/features/contact/](../apps/web/src/app/features/contact/) — the public contact form
 
 ## How it works
 
@@ -78,7 +81,8 @@ not enough to read it or to sign in. There are three layers, and every new colum
 | Admin password, refresh tokens                             | 2     | 3.2           |
 | Admin email                                                | 3     | 3.2           |
 | Two-factor secret                                          | 3     | Later         |
-| Contact messages, and testimonial submitters' emails       | 3     | Phase 5       |
+| Contact messages: name, email, phone and message           | 3     | Built         |
+| Testimonial submitters' emails                             | 3     | Phase 5       |
 | Published content (projects, posts, approved testimonials) | 1     | Public anyway |
 
 An encrypted column cannot be searched or indexed, so the design avoids needing to. Login, for
@@ -91,8 +95,8 @@ data. Losing the key loses every layer-3 value.
 
 ### 3.2 Auth
 
-One admin account, and nothing else: no sign-up, no roles. Every write except the later public
-contact and testimonial forms needs it.
+One admin account, and nothing else: no sign-up, no roles. Every write except the public contact
+form and the later testimonial form needs it.
 
 **Tables.**
 
@@ -243,6 +247,7 @@ coverage `include` list.
 | `/admin/projects`     | Every project, with status     |
 | `/admin/projects/new` | Editor                         |
 | `/admin/projects/:id` | Editor                         |
+| `/admin/messages`     | Contact messages, newest first |
 
 All are `RenderMode.Client` in `app.routes.server.ts`, listed before the `**` catch-all, never
 prerendered and never in the sitemap. They carry a `noindex` meta tag, Caddy adds
@@ -317,7 +322,7 @@ signed in.
 ### 3.5 Public pages from the API
 
 **Render modes.** `/`, `/work` and `/work/:slug` show projects, so they render per request
-(`RenderMode.Server`). `/about` and `/resume` stay prerendered. `content/projects.ts` is gone;
+(`RenderMode.Server`). `/about`, `/resume` and `/contact` are prerendered. `content/projects.ts` is gone;
 `PROJECT_KIND_LABELS` moved to `shared/project-kind-labels.ts`.
 
 **Shapes.** `GET /api/projects` returns `ProjectSummary[]`, a `Project` without `bodyMarkdown`,
@@ -365,6 +370,45 @@ the API is down, it answers 503 rather than a sitemap missing every project.
 **Verified.** For each page, the server-rendered title, description, canonical, Open Graph tags
 and JSON-LD matched the prerendered page on `main`. Lighthouse scores were the same or better,
 and CI's container job checks the 404, the 503s and the seeded projects against a real stack.
+
+### Contact messages
+
+A visitor writes to Greg at `/contact`, and he reads the message at `/admin/messages`.
+
+**Table `contact_messages`.** `id`, `encrypted_name`, `encrypted_email`, `encrypted_phone`
+(nullable), `encrypted_message`, `is_read`, `is_archived`, `created_at`, `updated_at`. Everything
+the sender types is layer 3, so the database and its backups say only when a message came, roughly
+how long it is and whether it was handled. The visitor's address is not stored.
+
+**Endpoints.**
+
+| Method and path                          | Who    | Returns                                                          |
+| ---------------------------------------- | ------ | ---------------------------------------------------------------- |
+| `POST /api/contact-messages`             | Public | 201 with no body; 400 `ValidationFailed`; 429 `RateLimited`      |
+| `GET /api/admin/contact-messages`        | Admin  | Every message, archived included, newest first                   |
+| `PATCH /api/admin/contact-messages/:id`  | Admin  | 200; takes `isRead` and `isArchived` only; 404 for an unknown id |
+| `DELETE /api/admin/contact-messages/:id` | Admin  | 204, and the row is gone; 404 for an unknown id                  |
+
+**Nothing typed is ever logged.** Values are encrypted before they reach TypeORM, so a failed
+query carries only ciphertext; validation messages name the field and the rule, never the value;
+and the exception filter logs only 5xx errors. `contact.api.spec.ts` checks all of it.
+
+**Spam.** Five messages per visitor per ten minutes, both numbers shared through
+`@wayfinder/domain` so the form can say how long to wait. Refused and trapped attempts count too.
+The trap is `subject`, a field inside a `hidden` element: not shown, not reachable by keyboard,
+absent from the accessibility tree, and named and marked so autofill and password managers leave
+it alone. A message with it filled is answered as a success and dropped.
+
+**The form** is prerendered. Its button stays disabled until Angular takes over, so the browser
+never submits it natively, and what was typed before then is carried into the form. Errors
+appear only after the first attempt to send, because one appearing on blur would move the button
+from under a tap. After a failure the form keeps what was typed.
+
+**The admin** shows a message as plain text, with interpolation and `white-space: pre-wrap`, never
+`[innerHTML]` or the Markdown renderer. The address in the `mailto:` link is encoded, because a
+legal address can hold `?` and would otherwise add recipients to the reply.
+
+**A deleted message stays in the backups** until they expire, encrypted, 30 days later.
 
 ## Patterns to follow
 
@@ -418,7 +462,10 @@ A copy of the `refresh_tokens` table, or a backup of it, must not be enough to s
 
 ## Open questions
 
-None. A new one goes here, and is decided by the owner before the step that needs it.
+- **How long are contact messages kept?** Today, until Greg deletes them, and the form promises
+  nothing about it. A period needs code that deletes on schedule before the form may state it.
+
+A new one goes here, and is decided by the owner before the step that needs it.
 
 ## When to update this file
 

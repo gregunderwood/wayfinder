@@ -28,6 +28,13 @@ export const adminRoutes: Routes = [
             (module) => module.ProjectEditor,
           ),
       },
+      {
+        path: 'messages',
+        loadComponent: () =>
+          import('./messages/message-list').then(
+            (module) => module.MessageList,
+          ),
+      },
     ],
   },
 ];

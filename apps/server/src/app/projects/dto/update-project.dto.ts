@@ -3,10 +3,10 @@ import type {
   ProjectStatus,
   UpdateProjectPayload,
 } from '@wayfinder/domain';
+import { IsOmittable } from '../../common/is-omittable';
 import {
   IsBodyMarkdown,
   IsFlag,
-  IsOmittable,
   IsOptionalLink,
   IsPeriod,
   IsProjectKind,

@@ -61,6 +61,32 @@ describe('the admin', () => {
       });
   });
 
+  it('receives a visitor’s message, then marks it read, archives it and deletes it', () => {
+    const sender = `Ada Example ${Date.now()}`;
+    cy.visit('/contact');
+    cy.contains('button', 'Send message').should('be.enabled');
+    cy.get('#contact-name').type(sender);
+    cy.get('#contact-email').type('ada@example.com');
+    cy.get('#contact-message').type(
+      'Could you build a booking app for our hall?',
+    );
+    cy.contains('button', 'Send message').click();
+    cy.contains('Your message was sent.');
+
+    signIn();
+    cy.visit('/admin/messages');
+    cy.contains('article', sender).should('contain', 'Unread');
+    cy.contains('article', sender).contains('button', 'Mark read').click();
+    cy.contains('article', sender).should('not.contain', 'Unread');
+    cy.contains('article', sender).contains('button', 'Archive').click();
+    cy.get('[aria-labelledby="archived"]').should('contain', sender);
+    cy.contains('article', sender).contains('button', 'Delete…').click();
+    cy.contains('article', sender)
+      .contains('button', 'Delete for good')
+      .click();
+    cy.contains('article', sender).should('not.exist');
+  });
+
   it('refuses a taken slug, keeps a new project a draft, and deletes it', () => {
     const slug = `end-to-end-draft-${Date.now()}`;
     signIn();

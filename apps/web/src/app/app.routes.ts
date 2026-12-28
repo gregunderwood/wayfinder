@@ -37,6 +37,11 @@ export const appRoutes: Route[] = [
       import('./features/resume/resume').then((module) => module.Resume),
   },
   {
+    path: 'contact',
+    loadComponent: () =>
+      import('./features/contact/contact').then((module) => module.Contact),
+  },
+  {
     path: 'admin/login',
     loadComponent: () =>
       import('./features/admin/login').then((module) => module.AdminLogin),
