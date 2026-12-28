@@ -31,6 +31,16 @@ describe('Home', () => {
     expect(headings).toEqual(CARD_SERVICES);
   });
 
+  it('says where Greg takes on work, for people who live nearby', async () => {
+    const host = await renderWithoutProjects();
+
+    const badge = host.querySelector('.badge')?.textContent ?? '';
+
+    expect(badge.replace(/\s+/g, ' ').trim()).toBe(
+      'Taking on local and contract work · Meadow Creek, BC',
+    );
+  });
+
   it('offers one next step, getting in touch, even when the API cannot be reached', async () => {
     const host = await renderWithoutProjects();
 

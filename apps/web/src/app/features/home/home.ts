@@ -8,10 +8,12 @@ import { RouterLink } from '@angular/router';
 import type { ProjectSummary } from '@wayfinder/domain';
 import { SERVICES } from '../../content/services';
 import { SeoService } from '../../core/seo.service';
-import { AVAILABILITY, PERSON } from '../../core/site.config';
+import { PERSON } from '../../core/site.config';
 import { buildServicesJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
+
+const HOME_PLACE = `${PERSON.locality}, ${PERSON.region}`;
 
 const HOME_DESCRIPTION =
   'Custom Software, IT Infrastructure, IoT Integration and AI & Automation for local businesses and community groups. Greg Underwood, Meadow Creek, BC.';
@@ -23,7 +25,11 @@ const HOME_DESCRIPTION =
   template: `
     <section class="hero wrap">
       <p class="badge">
-        <span class="dot" aria-hidden="true"></span>{{ availability }}
+        <span class="dot" aria-hidden="true"></span>
+        <span>
+          Taking on local and contract work ·
+          <span class="nowrap">{{ place }}</span>
+        </span>
       </p>
       <h1>Software, Systems &amp; Innovation</h1>
       <p class="tagline">From Concept to Deployment</p>
@@ -125,7 +131,7 @@ const HOME_DESCRIPTION =
 })
 export class Home {
   protected readonly contactHref = `mailto:${PERSON.email}`;
-  protected readonly availability = AVAILABILITY;
+  protected readonly place = HOME_PLACE;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);
   protected readonly services = SERVICES;
