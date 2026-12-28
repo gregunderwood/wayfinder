@@ -230,6 +230,16 @@ kept. The rows are inserted as published, with parameters rather than quoted SQL
 deletes those four slugs and nothing else. The database is the source of truth, and
 `projects.ts` was deleted in 3.5.
 
+**Rewriting published text in a migration.** `RefreshProjects1798488699579` changes rows that can
+also be edited in the admin, so it cannot know their previous text when it is written. Its `up`
+first copies every row it will touch into `projects_before_refresh`, and its `down` puts those
+copies back whole, ids and timestamps included, then drops the table. Rows it does not touch, such
+as Gateway, are never read or written. Reverting also discards any edit made to a touched row after
+the migration ran, so before reverting by hand, take a backup
+([Deployment](Deployment.md#the-database)). Restoring a backup from before the migration leaves the
+table behind, so `up` replaces a leftover copy: the restored rows are the originals. Keep the table
+until a revert is no longer wanted; a later migration can then drop it.
+
 **Tests.** Every rule above is tested against real Postgres (see
 [Testing](Testing.md#the-test-database)), so the unique index and the published filter are
 exercised as they run in production, including two writes racing for one slug. Routes, the guard
