@@ -130,9 +130,9 @@ npx cdk deploy WayfinderHost                          # or WayfinderFoundation /
 - **The AMI is pinned** in `cdk.context.json`. To move to a newer Amazon Linux, delete that
   entry, synth and deploy (this also replaces the instance).
 - **Construct IDs are resource identities.** Renaming one replaces the resource; always diff.
-  `infra/lib/stacks.spec.ts` lists what production runs on: the stack names, and the ID and every
-  replacement-forcing setting of the zone, IP, volume, bucket, image repositories, network and
-  host. It fails when one changes, so a deliberate replacement edits it in the same PR.
+  `infra/lib/stacks.spec.ts` lists what production runs on: the stack names, and the ID and the
+  replacement-forcing settings of the zone, IP, volume, bucket, image repositories, alert topics,
+  network and host. It fails when one changes, so a deliberate replacement edits it in the same PR.
 
 ### Moving to a new nuwa version
 

@@ -9,7 +9,7 @@ import { createWayfinderStacks } from './wayfinder-stacks';
 interface DeployedResource {
   type: string;
   logicalId: string;
-  // Every setting CloudFormation replaces the resource for; undefined where production leaves it unset.
+  // Settings that make CloudFormation replace the resource; undefined where production leaves one unset.
   replacedWhenChanged: Record<string, unknown>;
 }
 
@@ -74,6 +74,7 @@ const DEPLOYED_FOUNDATION: DeployedResource[] = [
     logicalId: 'GitHubOidcA2A496A3',
     replacedWhenChanged: { Url: 'https://token.actions.githubusercontent.com' },
   },
+  describeAlertsTopic('wayfinder-alerts'),
 ];
 
 const DEPLOYED_HOST: DeployedResource[] = [
@@ -82,6 +83,7 @@ const DEPLOYED_HOST: DeployedResource[] = [
     logicalId: 'Vpc8378EB38',
     replacedWhenChanged: {
       CidrBlock: '10.40.0.0/24',
+      InstanceTenancy: 'default',
       Ipv4IpamPoolId: undefined,
       Ipv4NetmaskLength: undefined,
       VpcEncryptionControl: undefined,
@@ -128,6 +130,7 @@ const DEPLOYED_HOST: DeployedResource[] = [
       CpuOptions: undefined,
       EnclaveOptions: undefined,
       HibernationOptions: undefined,
+      HostId: undefined,
       HostResourceGroupArn: undefined,
       ImageId: 'ami-03ab98d4df659a7bd',
       Ipv6AddressCount: undefined,
@@ -145,9 +148,21 @@ const DEPLOYED_HOST: DeployedResource[] = [
       PrivateIpAddress: undefined,
       SecurityGroups: undefined,
       SubnetId: { Ref: 'VpcpublicSubnet1Subnet2BB74ED7' },
+      Tenancy: undefined,
     },
   },
 ];
+
+const DEPLOYED_UPTIME = [describeAlertsTopic('wayfinder-uptime-alerts')];
+
+// The email subscriptions are added from the CLI, so a replaced topic would lose them.
+function describeAlertsTopic(topicName: string): DeployedResource {
+  return {
+    type: 'AWS::SNS::Topic',
+    logicalId: 'Alerts91F83244',
+    replacedWhenChanged: { TopicName: topicName, FifoTopic: undefined },
+  };
+}
 
 function createStacksAsDeployed(): NuwaStacks {
   // The feature flags and pinned AMI a deploy uses, so the resource IDs here are production's.
@@ -206,6 +221,13 @@ describe('what a deploy must never replace by accident', () => {
     'does not replace $type $logicalId',
     (deployedResource) => {
       expectNoReplacement(host, DEPLOYED_HOST, deployedResource);
+    },
+  );
+
+  it.each(DEPLOYED_UPTIME)(
+    'does not replace $type $logicalId in the uptime stack',
+    (deployedResource) => {
+      expectNoReplacement(uptime, DEPLOYED_UPTIME, deployedResource);
     },
   );
 });
