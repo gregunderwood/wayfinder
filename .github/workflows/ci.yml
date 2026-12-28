@@ -34,6 +34,8 @@ jobs:
           DATA_ENCRYPTION_KEY: unused
           COMPOSE_FILE: docker-compose.yml:docker-compose.local.yml
 
+      - run: .github/scripts/check-nuwa-pins.sh
+      - run: node .github/scripts/check-deploy-condition.mjs
       - run: npx nx format:check
       - run: npx nx affected -t lint test build
         env:
@@ -57,6 +59,7 @@ jobs:
       BACKUP_BUCKET: ci-backups
       AWS_REGION: ca-central-1
       BROKEN_API_IMAGE: wayfinder-api:broken
+      NUWA_CONFIG: deploy/nuwa.env
     steps:
       - uses: actions/checkout@v7
 
@@ -65,6 +68,14 @@ jobs:
           docker build -f Dockerfile.web -t "$WEB_IMAGE" .
           docker build -f Dockerfile.server -t "$API_IMAGE" .
           .github/scripts/build-broken-release.sh "$BROKEN_API_IMAGE"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Brings nuwa's host scripts, the ones a deploy ships.
+      - run: npm ci
 
       - name: Stand in for S3, which a release backs up to
         run: |
@@ -80,7 +91,7 @@ jobs:
 
       - name: Release onto an empty database, as a deploy does
         run: |
-          deploy/host/release.sh ci-first
+          node_modules/nuwa/host/release.sh ci-first
           ls "$FAKE_S3/$BACKUP_BUCKET"/postgres/*-ci-first.dump || { echo 'no backup before migrating'; exit 1; }
           docker compose run --rm -T api node main.js migrate:show | grep -q 'The schema is up to date' || { echo 'migrations still pending'; exit 1; }
 
@@ -136,6 +147,12 @@ jobs:
           done
           docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 
+      - name: The smoke check a deploy runs passes against the stack
+        run: |
+          docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt"
+          CURL_CA_BUNDLE=$RUNNER_TEMP/caddy-root.crt HOST_PUBLIC_IP=127.0.0.1 \
+            SMOKE_CHECK_HELPERS=node_modules/nuwa/host/smoke-check-helpers.sh deploy/smoke-check.sh
+
       - name: With the API down, project pages answer 503 and the rest still serve
         run: |
           docker compose stop api
@@ -156,7 +173,7 @@ jobs:
         run: |
           api_container=$(docker compose ps -q api)
           docker compose exec -T postgres psql -U wayfinder -d wayfinder -c 'CREATE TABLE ci_rollback_probe (id integer)'
-          if API_IMAGE=$BROKEN_API_IMAGE deploy/host/release.sh ci-failed-migration >"$RUNNER_TEMP/release.log" 2>&1; then
+          if API_IMAGE=$BROKEN_API_IMAGE node_modules/nuwa/host/release.sh ci-failed-migration >"$RUNNER_TEMP/release.log" 2>&1; then
             cat "$RUNNER_TEMP/release.log"; echo 'the release went ahead'; exit 1
           fi
           cat "$RUNNER_TEMP/release.log"
@@ -171,7 +188,7 @@ jobs:
 
       - name: A release that migrates and never becomes healthy reverts its migrations and images
         run: |
-          if API_IMAGE=$BROKEN_API_IMAGE deploy/host/release.sh ci-unhealthy "$WEB_IMAGE" "$API_IMAGE" >"$RUNNER_TEMP/release.log" 2>&1; then
+          if API_IMAGE=$BROKEN_API_IMAGE node_modules/nuwa/host/release.sh ci-unhealthy "$WEB_IMAGE" "$API_IMAGE" >"$RUNNER_TEMP/release.log" 2>&1; then
             cat "$RUNNER_TEMP/release.log"; echo 'the release went ahead'; exit 1
           fi
           cat "$RUNNER_TEMP/release.log"
@@ -182,15 +199,8 @@ jobs:
           [ "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q api)")" = "$API_IMAGE" ] || { echo 'the previous API image was not restored'; exit 1; }
           [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/work/gateway)" = 200 ] || { echo 'the site is not serving'; exit 1; }
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
       - name: Public and admin end to end, against the stack
-        run: |
-          npm ci
-          npx cypress run --project apps/web-e2e --config-file cypress.stack.config.ts
+        run: npx cypress run --project apps/web-e2e --config-file cypress.stack.config.ts
 
       - uses: actions/upload-artifact@v7
         if: failure()

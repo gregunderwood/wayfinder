@@ -47,6 +47,9 @@ DNS: underwoodstyles.ca + www ──► Elastic IP
   Rollback is redeploying the previous SHA.
 - **Infrastructure is code** (AWS CDK in TypeScript, `infra/` as an Nx project), so the AWS side
   is reviewable in the repo like everything else.
+- **The blueprint is shared.** The stacks, host scripts and deploy workflow built here were
+  extracted into [nuwa](https://github.com/gregunderwood/nuwa), and wayfinder now deploys through
+  it, so a fix is made once for every app. `infra/` and `deploy/` keep only wayfinder's settings.
 - **Rough cost:** ~US$18–22/month (instance, 20 GB gp3, public IPv4, Route 53 zone and HTTPS health check, ECR).
 
 ### Steps

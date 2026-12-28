@@ -16,6 +16,7 @@ moderating testimonials. One Nx workspace, three projects plus an e2e suite.
 - [../apps/server/src/database.ts](../apps/server/src/database.ts) — the one Postgres config shared by the API, the bundled migration runner and the TypeORM CLI
 - [../apps/server/src/app/common/api-exception.filter.ts](../apps/server/src/app/common/api-exception.filter.ts) — turns every thrown error into an `ApiError` body
 - [../docker-compose.yml](../docker-compose.yml) / [../caddy/Caddyfile](../caddy/Caddyfile) — the production stack; Caddy sends `/api/*` to the API and everything else to SSR
+- [../infra/lib/config.ts](../infra/lib/config.ts) / [../deploy/nuwa.env](../deploy/nuwa.env) — wayfinder's settings for the AWS stacks, host scripts and deploy workflow it takes from [nuwa](https://github.com/gregunderwood/nuwa); see [Deployment](Deployment.md)
 - [../libs/domain/src/index.ts](../libs/domain/src/index.ts) — the shared contract and its invariant
 
 ## How it works

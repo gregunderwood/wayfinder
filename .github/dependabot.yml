@@ -8,3 +8,6 @@ updates:
     groups:
       actions:
         patterns: ['*']
+    ignore:
+      # Its version must match nuwa in package.json, so both move by hand in one PR.
+      - dependency-name: 'gregunderwood/nuwa*'
