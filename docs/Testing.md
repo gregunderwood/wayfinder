@@ -16,6 +16,7 @@ Cypress covers route visibility end to end.
 - [../apps/web/vite.config.mts](../apps/web/vite.config.mts) — Angular tests via Analog's Vitest plugin
 - [../apps/server/src/testing/](../apps/server/src/testing/) — the test database (global setup, `useTestDatabase()`) and the running API (`useTestApp()`)
 - [../apps/web-e2e/](../apps/web-e2e/) — Cypress
+- [../ptah.config.json](../ptah.config.json) and [../tools/showcase-app.sh](../tools/showcase-app.sh) — the evidence a PR shows, and the app it is captured from
 
 ## How it works
 
@@ -62,6 +63,24 @@ are dropped at the end, and the development database is never touched.
 A case that needs the database _unreachable_ points a real connection at a port with nothing
 listening, rather than faking the failure.
 
+## Evidence for a PR
+
+[ptah](https://github.com/gregunderwood/ptah) captures what a PR shows: screenshots, API examples,
+red-green proofs and terminal sessions, with `docs/Deployment.md` as the safety doc. For the first
+two it runs `tools/showcase-app.sh` on the PR and on the commit it branched from. The script builds
+that checkout, migrates an empty Postgres in a Compose project of its own, and serves the API and
+the server-rendered site. The database lives in memory and goes when the script stops; the
+development database is never touched.
+
+- **A sign-in change also follows [CMS.md](CMS.md#32-auth)**, which holds the session, cookie and
+  rate-limit rules. The safety doc covers only creating the admin account and the secrets.
+- **Only the seeded projects are there**, and no admin account.
+- **Nothing routes `/api` on the site's port**, as Caddy does in production, so pages behind
+  sign-in cannot be captured yet.
+- **A red-green proof of a server spec needs Postgres and `DATABASE_PASSWORD` exported**, because
+  the checkout it compares against has no `.env`.
+- **Walkthroughs are not set up.** They are Playwright tests, and the end-to-end suite is Cypress.
+
 ## Patterns to follow
 
 ### ✅ Name the behaviour and the reason, not the method
@@ -98,3 +117,4 @@ replaced by a small hand-written class, never a deep `vi.fn()` chain.
 
 - The coverage `include` list or thresholds change
 - A new kind of test is introduced (e.g. API integration against a real database)
+- `ptah.config.json` gains an evidence kind, or `tools/showcase-app.sh` serves something new

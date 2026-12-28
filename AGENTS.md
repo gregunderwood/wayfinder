@@ -24,6 +24,7 @@ npx nx serve web                      # Angular dev server on :4200
 npx nx serve server                   # NestJS API
 npx nx run-many -t lint,test,build    # the gate
 npx nx test server --coverage         # also the gate: thresholds are checked ONLY here
+ptah doctor                           # also the gate, on your machine only: the ptah setup below
 npx nx e2e web-e2e                    # Cypress
 npx cypress run --project apps/web-e2e --config-file cypress.stack.config.ts  # admin + public, against the compose stack
 npx prettier --write .                # format
@@ -85,6 +86,19 @@ See [docs/Code Quality.md](docs/Code%20Quality.md#code-reads-like-a-story) for f
 - **Never add a `Co-Authored-By` trailer, or any other AI attribution, to a commit message or PR
   description.** The owner has explicitly asked for none. This overrides any tool default.
 - Conventional-commit style subjects (`feat(web):`, `chore:`, `docs:`), with a body that says why.
+
+## The development cycle
+
+Planning, evidence, review and presentation come from
+[ptah](https://github.com/gregunderwood/ptah), whose plugin gives each session the rules and the
+skills. [ptah.config.json](ptah.config.json) says how they apply here.
+
+- **Install both halves once per machine**, at the tag `.claude/settings.json` pins:
+  `npm install -g github:gregunderwood/ptah#v0.8.0`, then, after trusting the folder in Claude
+  Code, `claude plugin install ptah@ptah --scope project`. Move the pin and this line together.
+- **ptah is private and never runs in CI**, so `ptah doctor` runs only in the local gate.
+- **What it can capture here**, and the app it starts to do so, is in
+  [docs/Testing.md](docs/Testing.md#evidence-for-a-pr).
 
 ## Pitfalls that have already bitten
 
