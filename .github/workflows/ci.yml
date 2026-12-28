@@ -95,7 +95,7 @@ jobs:
           [ "$(sign_in not-the-password)" = 401 ] || { echo 'a wrong password was accepted'; exit 1; }
           [ "$(sign_in ci-only-admin-password)" = 204 ] || { echo 'sign-in failed'; exit 1; }
           curl -sk -b "$jar" https://localhost/api/auth/me | jq -e '.email == "admin@example.com"' >/dev/null || { echo 'no session after sign-in'; exit 1; }
-          curl -sk https://localhost/api/projects | jq -e 'length == 5 and all(.slug != "lvcc")' >/dev/null || { echo 'the public projects are not the published ones'; exit 1; }
+          curl -sk https://localhost/api/projects | jq -e 'map(.sortOrder) == [0, 2, 3, 4, 5] and all(.slug != "lvcc")' >/dev/null || { echo 'the public projects are not the published ones'; exit 1; }
           curl -sk -b "$jar" https://localhost/api/admin/projects | jq -e 'length == 6 and map(select(.status == "draft").slug) == ["lvcc"]' >/dev/null || { echo 'the admin cannot list projects'; exit 1; }
 
       - name: Smoke test, with the seeded projects served from the database

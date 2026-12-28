@@ -253,6 +253,10 @@ export class RefreshProjects1798488699579 implements MigrationInterface {
   name = 'RefreshProjects1798488699579';
 
   async up(queryRunner: QueryRunner): Promise<void> {
+    // The previous release still serves during a migration, so an admin could save between the copy and the update.
+    await queryRunner.query('LOCK TABLE projects IN SHARE ROW EXCLUSIVE MODE');
+    await refuseIfAnotherRunAppliedThis(queryRunner, this.name);
+    await dropCopyLeftByARestoredBackup(queryRunner);
     await keepProjectsAsTheyAre(queryRunner);
     await unpublishDroppedProject(queryRunner);
     for (const project of CURRENT_PROJECTS) {
@@ -274,9 +278,28 @@ export class RefreshProjects1798488699579 implements MigrationInterface {
   }
 }
 
+// A run that waited for the lock would otherwise replace the only copy of the earlier rows with the refreshed ones.
+async function refuseIfAnotherRunAppliedThis(
+  queryRunner: QueryRunner,
+  migrationName: string,
+): Promise<void> {
+  const appliedRecords: unknown[] = await queryRunner.query(
+    'SELECT name FROM migrations WHERE name = $1',
+    [migrationName],
+  );
+  if (appliedRecords.length > 0) {
+    throw new Error(`${migrationName} was already applied by another run`);
+  }
+}
+
+// pg_restore --clean drops only what the backup holds, so restoring an older one keeps this table.
+async function dropCopyLeftByARestoredBackup(
+  queryRunner: QueryRunner,
+): Promise<void> {
+  await queryRunner.query('DROP TABLE IF EXISTS projects_before_refresh');
+}
+
 async function keepProjectsAsTheyAre(queryRunner: QueryRunner): Promise<void> {
-  // The previous release still serves during a migration, so an admin could save between the copy and the update.
-  await queryRunner.query('LOCK TABLE projects IN SHARE ROW EXCLUSIVE MODE');
   await queryRunner.query(
     'CREATE TABLE projects_before_refresh (LIKE projects)',
   );

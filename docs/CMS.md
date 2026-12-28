@@ -232,8 +232,9 @@ first copies every row it will touch into `projects_before_refresh`, and its `do
 copies back whole, ids and timestamps included, then drops the table. Rows it does not touch, such
 as Gateway, are never read or written. Reverting also discards any edit made to a touched row after
 the migration ran, so before reverting by hand, take a backup
-([Deployment](Deployment.md#the-database)). Keep the table until that revert is no longer wanted; a
-later migration can then drop it.
+([Deployment](Deployment.md#the-database)). Restoring a backup from before the migration leaves the
+table behind, so `up` replaces a leftover copy: the restored rows are the originals. Keep the table
+until a revert is no longer wanted; a later migration can then drop it.
 
 **Tests.** Every rule above is tested against real Postgres (see
 [Testing](Testing.md#the-test-database)), so the unique index and the published filter are

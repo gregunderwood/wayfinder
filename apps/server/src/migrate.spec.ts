@@ -142,6 +142,50 @@ describe('migration commands', () => {
       ]);
     });
 
+    it('runs again after a restored backup leaves the old copy behind, and reverts to the restored rows', async () => {
+      await database.dataSource.query(
+        'CREATE TABLE backed_up_projects AS SELECT * FROM projects',
+      );
+      await runSuccessfully('migrate:run');
+      await restoreBackedUpProjects();
+      await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
+      const restored = await readProjects();
+
+      await runSuccessfully('migrate:run');
+      await runSuccessfully('migrate:revert');
+
+      expect(await readProjects()).toEqual(restored);
+    });
+
+    it('keeps the only copy of the earlier rows when a second run was waiting', async () => {
+      const beforeRefresh = await readProjects();
+      await runSuccessfully('migrate:run');
+
+      await expect(
+        database.dataSource.transaction((manager) => {
+          const { queryRunner } = manager;
+          if (!queryRunner) {
+            throw new Error('a transaction always has a query runner');
+          }
+          return new migrations.RefreshProjects1798488699579().up(queryRunner);
+        }),
+      ).rejects.toThrow('already applied by another run');
+
+      await runSuccessfully('migrate:revert');
+      expect(await readProjects()).toEqual(beforeRefresh);
+    });
+
+    async function restoreBackedUpProjects(): Promise<void> {
+      await database.dataSource.query('DELETE FROM projects');
+      await database.dataSource.query(
+        'INSERT INTO projects SELECT * FROM backed_up_projects',
+      );
+      await database.dataSource.query('DROP TABLE backed_up_projects');
+      await database.dataSource.query(
+        "DELETE FROM migrations WHERE name = 'RefreshProjects1798488699579'",
+      );
+    }
+
     async function runSuccessfully(command: string): Promise<void> {
       expect(await runMigrationCommand(command, testDatabaseEnv)).toBe(
         SUCCESS_EXIT_CODE,
