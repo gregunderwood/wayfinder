@@ -40,7 +40,7 @@ const HOME_DESCRIPTION =
         from the first idea to up and running.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
+        <a class="btn btn-primary" [routerLink]="contactPath">Get in touch</a>
       </div>
     </section>
     <wf-landscape hasTreesAndSlope />
@@ -78,7 +78,7 @@ const HOME_DESCRIPTION =
         words. No technical terms needed.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
+        <a class="btn btn-primary" [routerLink]="contactPath">Get in touch</a>
       </div>
     </section>
   `,
@@ -130,7 +130,7 @@ const HOME_DESCRIPTION =
   `,
 })
 export class Home {
-  protected readonly contactHref = CONTACT_PATH;
+  protected readonly contactPath = CONTACT_PATH;
   protected readonly place = HOME_PLACE;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);

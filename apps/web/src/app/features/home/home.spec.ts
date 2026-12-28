@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { CONTACT_PATH } from '../../core/site.config';
 import { Home } from './home';
 
@@ -49,5 +49,22 @@ describe('Home', () => {
     for (const action of actions) {
       expect(action.getAttribute('href')).toBe(CONTACT_PATH);
     }
+  });
+
+  it('opens the contact form without reloading the site', async () => {
+    const host = await renderWithoutProjects();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockResolvedValue(true);
+
+    const actions = Array.from(
+      host.querySelectorAll<HTMLAnchorElement>('a.btn'),
+    );
+    for (const action of actions) {
+      action.click();
+    }
+
+    const openedPaths = navigate.mock.calls.map(([url]) => String(url));
+    expect(openedPaths).toEqual(actions.map(() => CONTACT_PATH));
   });
 });
