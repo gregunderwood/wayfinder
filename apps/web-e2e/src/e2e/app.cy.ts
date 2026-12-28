@@ -1,5 +1,5 @@
 const PAGES = [
-  { path: '/', heading: /full-stack software engineer/i },
+  { path: '/', heading: /software, systems & innovation/i },
   { path: '/work', heading: /things i’ve built/i },
   { path: '/work/gateway', heading: /gateway/i },
   { path: '/work/lvcc', heading: /lardeau valley community centre/i },

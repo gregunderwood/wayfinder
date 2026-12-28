@@ -8,6 +8,7 @@ import {
 @Component({
   selector: 'wf-landscape',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'no-print' },
   template: `
     <svg
       viewBox="0 0 672 80"
@@ -23,7 +24,7 @@ import {
         class="near-ridge"
         d="m0 62 116-16 84 12 120-20 100 20 116-16 136 16v22H0z"
       />
-      @if (foreground()) {
+      @if (hasTreesAndSlope()) {
         <path class="page-slope" d="m0 74 168 4 176-6 184 5 144-4v7H0z" />
         <g class="trees">
           <path
@@ -63,6 +64,5 @@ import {
   `,
 })
 export class Landscape {
-  /** Adds the trees, and a slope in the page colour that leads into the content below. */
-  readonly foreground = input(false, { transform: booleanAttribute });
+  readonly hasTreesAndSlope = input(false, { transform: booleanAttribute });
 }

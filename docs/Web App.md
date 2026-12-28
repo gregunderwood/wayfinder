@@ -18,7 +18,7 @@ and, under `/admin`, the CMS.
 ```
 core/      site.config.ts (identity + SITE_URL), seo.service.ts, structured-data.ts, sitemap.ts, markdown.ts,
            api.service.ts + api-error.interceptor.ts (the API seam), auth/ (admin session and guard)
-content/   hardcoded projects, skills and résumé — typed against @wayfinder/domain where the CMS will serve them
+content/   hardcoded services, skills and résumé — typed against @wayfinder/domain where the CMS will serve them
 features/  home, about, work (list + detail), resume, contact, not-found; admin/ (login, shell, projects, messages), lazy-loaded
 shared/    project-card, skill-matrix, brand-mark + landscape (the card's artwork as SVG), form.scss (fields and errors)
 ```
@@ -40,7 +40,9 @@ The typeface is Manrope, self-hosted from `public/fonts` under the SIL Open Font
 beside it. It is one variable file (weights 400–700, Latin), preloaded, with `font-display: swap`
 and an Arial fallback matched to its metrics, so text is readable at once and does not jump. It
 was cut from the Google Fonts release with `fonttools`: `pyftsubset` for the characters and
-`varLib.instancer` for the weights.
+`varLib.instancer` for the weights. The `unicode-range` beside it in `styles.scss` lists exactly
+the characters in the file: cut from that list next time, adding to it. `styles.spec.ts` fails when
+the site's source or the seeded projects use a character outside it.
 
 ### Routes
 

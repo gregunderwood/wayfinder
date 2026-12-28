@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const TEXT_CONTRAST_MINIMUM = 4.5;
 const CONTROL_CONTRAST_MINIMUM = 3;
@@ -24,6 +24,7 @@ const TEXT_PAIRS = [
   ['--on-accent', '--accent-strong'],
   ['--danger', '--bg'],
   ['--danger', '--surface'],
+  ['--danger', '--accent-soft'],
 ];
 
 const CONTROL_PAIRS = [
@@ -32,6 +33,8 @@ const CONTROL_PAIRS = [
   ['--accent', '--bg'],
   ['--accent', '--surface'],
 ];
+
+const TEXT_FOLDERS = ['app', '../../server/src/migrations'];
 
 const stylesheet = readFileSync(resolve(__dirname, 'styles.scss'), 'utf8');
 const indexHtml = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
@@ -99,3 +102,37 @@ it('defines the same tokens in both palettes', () => {
   const [front, back] = PALETTES.map((name) => [...readPalette(name).keys()]);
   expect(front).toEqual(back);
 });
+
+describe('the self-hosted font', () => {
+  const fontRanges = readFontRanges();
+
+  it.each(TEXT_FOLDERS)('has every character used in %s', (folder) => {
+    const missingCharacters = [...new Set(readSourceText(folder))].filter(
+      (character) => !/\s/.test(character) && !isInFont(character),
+    );
+    expect(missingCharacters).toEqual([]);
+  });
+
+  function isInFont(character: string): boolean {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return fontRanges.some(
+      ([first, last]) => first <= codePoint && codePoint <= last,
+    );
+  }
+});
+
+function readFontRanges(): [first: number, last: number][] {
+  const declaration = stylesheet.match(/unicode-range:([^;]*);/)?.[1] ?? '';
+  return Array.from(
+    declaration.matchAll(/U\+([0-9A-F]+)(?:-([0-9A-F]+))?/gi),
+    ([, first, last = first]) => [parseInt(first, 16), parseInt(last, 16)],
+  );
+}
+
+function readSourceText(folder: string): string {
+  const folderPath = resolve(__dirname, folder);
+  return readdirSync(folderPath, { encoding: 'utf8', recursive: true })
+    .filter((path) => path.endsWith('.ts') && !path.endsWith('.spec.ts'))
+    .map((path) => readFileSync(join(folderPath, path), 'utf8'))
+    .join('');
+}
