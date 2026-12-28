@@ -1,0 +1,139 @@
+{
+  "name": "wayfinder",
+  "evidenceKinds": [
+    "screenshots",
+    "api-examples",
+    "red-green",
+    "safety",
+    "terminal"
+  ],
+  "gate": {
+    "commands": [
+      "npx nx run-many -t lint,test,build",
+      "npx nx test server --coverage",
+      "ptah doctor"
+    ],
+    "checkName": "main"
+  },
+  "codeMap": [
+    {
+      "area": "public pages",
+      "paths": [
+        "apps/web/src/app/app.routes.ts",
+        "apps/web/src/app/app.routes.server.ts",
+        "apps/web/src/app/features/",
+        "apps/web/src/app/content/"
+      ]
+    },
+    {
+      "area": "admin pages",
+      "paths": [
+        "apps/web/src/app/features/admin/",
+        "apps/web/src/app/core/auth/"
+      ]
+    },
+    {
+      "area": "server rendering, SEO and the sitemap",
+      "paths": ["apps/web/src/server.ts", "apps/web/src/app/core/"]
+    },
+    {
+      "area": "endpoints",
+      "paths": ["apps/server/src/app/", "libs/domain/"]
+    },
+    {
+      "area": "database and migrations",
+      "paths": [
+        "apps/server/src/database.ts",
+        "apps/server/src/migrate.ts",
+        "apps/server/src/migrations/"
+      ]
+    },
+    {
+      "area": "releases, containers and infrastructure",
+      "paths": [
+        "deploy/host/",
+        "infra/",
+        "caddy/",
+        "docker-compose.yml",
+        "Dockerfile.server",
+        "Dockerfile.web",
+        ".github/"
+      ]
+    }
+  ],
+  "safety": {
+    "doc": "docs/Deployment.md",
+    "triggers": [
+      "deploy/host/",
+      "infra/",
+      "caddy/",
+      "docker-compose.yml",
+      "docker-compose.production.yml",
+      "Dockerfile.server",
+      "Dockerfile.web",
+      ".github/workflows/deploy.yml",
+      ".github/scripts/deploy-to-host.sh",
+      "apps/server/src/migrations/",
+      "apps/server/src/migrate.ts",
+      "apps/server/src/database.ts",
+      "apps/server/src/app/auth/",
+      "apps/server/src/app/common/",
+      "apps/server/src/create-admin.ts",
+      "apps/web/src/app/core/auth/"
+    ]
+  },
+  "app": {
+    "start": "\"$PTAH_PROJECT_ROOT/tools/showcase-app.sh\" start",
+    "stop": "\"$PTAH_PROJECT_ROOT/tools/showcase-app.sh\" stop",
+    "ports": {
+      "screenshots": { "server": 3120, "web": 4120 },
+      "apiExamples": { "server": 3150, "web": 4150 }
+    },
+    "readyPath": "/",
+    "apiReadyPath": "/api/projects",
+    "apiPrefix": "/api",
+    "curlBaseUrl": "http://localhost:3000"
+  },
+  "routes": {
+    "pages": ["/"],
+    "fromSources": {
+      "pageFiles": [{ "file": "apps/web/src/app/app.routes.ts", "prefix": "" }],
+      "controllerFolder": "apps/server/src/app",
+      "controllerSuffix": ".controller.ts",
+      "apiPrefix": "/api"
+    }
+  },
+  "redGreen": {
+    "projectMarker": "project.json",
+    "projectFolders": ["apps/", "libs/"],
+    "sharedPaths": ["libs/", "package-lock.json"]
+  },
+  "evidenceDependencies": {
+    "screenshots": [
+      "apps/web/src/",
+      "apps/web/public/",
+      "apps/web/project.json",
+      "apps/server/src/",
+      "apps/server/webpack.config.js",
+      "libs/",
+      "package-lock.json",
+      "docker-compose.yml",
+      "tools/showcase-app.sh",
+      "tools/showcase-postgres.yml"
+    ],
+    "api-examples": [
+      "apps/server/src/",
+      "apps/server/webpack.config.js",
+      "libs/",
+      "package-lock.json",
+      "docker-compose.yml",
+      "tools/showcase-app.sh",
+      "tools/showcase-postgres.yml"
+    ]
+  },
+  "media": {
+    "stackName": "tempestas-pr-media",
+    "region": "ca-central-1",
+    "profile": "wayfinder"
+  }
+}
