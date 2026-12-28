@@ -12,6 +12,8 @@ export const PERSON = {
   country: 'CA',
 } as const;
 
+export const CONTACT_HREF = `mailto:${PERSON.email}`;
+
 export const AVAILABILITY = 'Open to remote full-time and contract work';
 
 export function absoluteUrl(path: string): string {

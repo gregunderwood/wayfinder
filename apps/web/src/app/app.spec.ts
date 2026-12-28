@@ -93,7 +93,7 @@ describe('App shell', () => {
     const labels = Array.from(nav?.querySelectorAll('a') ?? []).map((link) =>
       link.textContent?.trim(),
     );
-    expect(labels).toEqual(['Work', 'About', 'Résumé', 'Contact']);
+    expect(labels).toEqual(['Work', 'About', 'Résumé', 'Community', 'Contact']);
   });
 
   it('never prints a street address or phone number', () => {
