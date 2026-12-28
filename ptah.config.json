@@ -78,6 +78,8 @@
       "apps/server/src/database.ts",
       "apps/server/src/app/auth/",
       "apps/server/src/app/common/",
+      "apps/server/src/app/app.module.ts",
+      "apps/server/src/app/configure-app.ts",
       "apps/server/src/create-admin.ts",
       "apps/web/src/app/core/auth/"
     ]
@@ -97,7 +99,13 @@
   "routes": {
     "pages": ["/"],
     "fromSources": {
-      "pageFiles": [{ "file": "apps/web/src/app/app.routes.ts", "prefix": "" }],
+      "pageFiles": [
+        { "file": "apps/web/src/app/app.routes.ts", "prefix": "" },
+        {
+          "file": "apps/web/src/app/features/admin/admin.routes.ts",
+          "prefix": "admin"
+        }
+      ],
       "controllerFolder": "apps/server/src/app",
       "controllerSuffix": ".controller.ts",
       "apiPrefix": "/api"

@@ -72,6 +72,8 @@ that checkout, migrates an empty Postgres in a Compose project of its own, and s
 the server-rendered site. The database lives in memory and goes when the script stops; the
 development database is never touched.
 
+- **A sign-in change also follows [CMS.md](CMS.md#32-auth)**, which holds the session, cookie and
+  rate-limit rules. The safety doc covers only creating the admin account and the secrets.
 - **Only the seeded projects are there**, and no admin account.
 - **Nothing routes `/api` on the site's port**, as Caddy does in production, so pages behind
   sign-in cannot be captured yet.
