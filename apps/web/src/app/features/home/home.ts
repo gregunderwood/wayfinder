@@ -43,7 +43,7 @@ const HOME_DESCRIPTION =
         <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
       </div>
     </section>
-    <wf-landscape foreground />
+    <wf-landscape hasTreesAndSlope />
 
     <section class="section wrap" aria-labelledby="services">
       <h2 id="services">What I do</h2>
