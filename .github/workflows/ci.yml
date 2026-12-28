@@ -34,6 +34,7 @@ jobs:
           DATA_ENCRYPTION_KEY: unused
           COMPOSE_FILE: docker-compose.yml:docker-compose.local.yml
 
+      - run: .github/scripts/check-nuwa-pins.sh
       - run: npx nx format:check
       - run: npx nx affected -t lint test build
         env:

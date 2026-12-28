@@ -1,7 +1,7 @@
 import { App } from 'aws-cdk-lib';
-import { checkWithCdkNag, createNuwaStacks } from 'nuwa';
-import { CONFIG } from '../lib/config';
+import { checkWithCdkNag } from 'nuwa';
+import { createWayfinderStacks } from '../lib/wayfinder-stacks';
 
 const app = new App();
-createNuwaStacks(app, CONFIG);
+createWayfinderStacks(app);
 checkWithCdkNag(app);

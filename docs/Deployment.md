@@ -96,6 +96,10 @@ It is the command a deploy runs, so it backs up, waits for health and rolls back
 same way. It keeps today's compose files and Caddyfile, so an image from long before nuwa may
 never become healthy under them. Nothing runs the smoke check afterwards, so look at the site.
 
+`host/activate-release.sh` is on the host only once a nuwa deploy has unpacked there. If the first
+one stops before that, the previous release is still serving; to change it, revert the nuwa commit
+on `main`, which deploys with the old scripts.
+
 ### What a rollback leaves alone
 
 A rollback puts the old images back but leaves the schema as it is, which expand-then-contract makes
@@ -123,18 +127,21 @@ npx cdk deploy WayfinderHost                          # or WayfinderFoundation /
 - **The AMI is pinned** in `cdk.context.json`. To move to a newer Amazon Linux, delete that
   entry, synth and deploy (this also replaces the instance).
 - **Construct IDs are resource identities.** Renaming one replaces the resource; always diff.
-  `infra/lib/stacks.spec.ts` fails if the ID of the zone, IP, volume, bucket, image repositories
-  or host changes.
+  `infra/lib/stacks.spec.ts` lists what production runs on: the stack names, and the ID and every
+  replacement-forcing setting of the zone, IP, volume, bucket, image repositories, network and
+  host. It fails when one changes, so a deliberate replacement edits it in the same PR.
 
 ### Moving to a new nuwa version
 
-nuwa is pinned to one version in two places, and both change in the same PR: the `nuwa` entry in
-`package.json`, which the stacks and host scripts come from, and the `uses:` line in
-`.github/workflows/deploy.yml`. Dependabot is told to leave it alone, because it would move only
-the second.
+nuwa is pinned in two places, and both change in the same PR: the `nuwa` entry in `package.json`,
+which the stacks and host scripts come from, and the `uses:` line in
+`.github/workflows/deploy.yml`, pinned by commit because that job holds AWS credentials and a tag can
+move. CI fails if they name different versions (`.github/scripts/check-nuwa-pins.sh`). Dependabot is
+told to leave nuwa alone, because it would move only the second.
 
-1. Read the [release notes](https://github.com/gregunderwood/nuwa/releases), change both pins and
-   run `npm install`.
+1. Read the [release notes](https://github.com/gregunderwood/nuwa/releases), change the version in
+   `package.json` and run `npm install`. Then put the commit that `package-lock.json` now names for
+   nuwa on the `uses:` line, with the version in the comment after it.
 2. Run `.github/scripts/compare-infra-with-main.sh`, which synthesizes the stacks at the merge
    base and on the branch and prints every difference. It needs no AWS access.
 3. Run `npx cdk diff` in `infra/`, and expect only what the release notes announce.

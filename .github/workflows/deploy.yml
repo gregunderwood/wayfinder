@@ -23,8 +23,8 @@ concurrency:
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    # The same version as nuwa in package.json, which the host scripts come from.
-    uses: gregunderwood/nuwa/.github/workflows/deploy.yml@v0.2.0
+    # Pinned by commit, since this job holds AWS credentials and tags can move. check-nuwa-pins.sh matches it to package.json.
+    uses: gregunderwood/nuwa/.github/workflows/deploy.yml@e7b6b6e0e8369b2adf944225fea4319ab332df4a # v0.2.0
     with:
       sha: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
       environment-url: https://underwoodstyles.ca
