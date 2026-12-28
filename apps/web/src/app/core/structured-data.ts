@@ -24,7 +24,7 @@ export function buildPersonJsonLd(): Record<string, unknown> {
 }
 
 // The shared job title also prints on the résumé, so only the home page words it differently.
-export function buildServicesJsonLd(
+export function buildHomePersonJsonLd(
   description: string,
 ): Record<string, unknown> {
   return {
