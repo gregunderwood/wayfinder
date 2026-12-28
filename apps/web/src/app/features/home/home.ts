@@ -10,11 +10,12 @@ import { SKILLS } from '../../content/skills';
 import { SeoService } from '../../core/seo.service';
 import { AVAILABILITY, PERSON } from '../../core/site.config';
 import { buildPersonJsonLd } from '../../core/structured-data';
+import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
 
 @Component({
   selector: 'wf-home',
-  imports: [RouterLink, ProjectCard],
+  imports: [RouterLink, Landscape, ProjectCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="hero wrap">
@@ -25,7 +26,7 @@ import { ProjectCard } from '../../shared/project-card';
         Hi, I’m Greg — a <span class="nowrap">full-stack</span> software
         engineer.
       </h1>
-      <p class="lead">
+      <p class="lead short-rule">
         Twenty years across Rails, Node, Angular and AWS, from Palm Pilot sync
         protocols to OAuth servers. These days I pair that range with AI agent
         workflows to deliver what used to take a whole team.
@@ -36,6 +37,7 @@ import { ProjectCard } from '../../shared/project-card';
         <a class="btn" [href]="'mailto:' + person.email">Email me</a>
       </div>
     </section>
+    <wf-landscape hasTreesAndSlope />
 
     <section class="section wrap" aria-labelledby="bring">
       <h2 id="bring">What I bring</h2>
@@ -92,7 +94,7 @@ import { ProjectCard } from '../../shared/project-card';
   `,
   styles: `
     .hero {
-      padding-block: var(--space-6) var(--space-5);
+      padding-block: var(--space-6) var(--space-3);
     }
     .hero h1 {
       max-width: 26ch;
