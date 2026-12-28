@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Stands in for the containers of the release .env names: "before-notices" has no contact notices, "unhealthy" never
+# starts, and any other has one message waiting. $FAKE_DURING_RELEASE runs while a release starts.
+set -euo pipefail
+image_tag=$(sed -n 's/^IMAGE_TAG=//p' .env)
+
+case "$*" in
+  'compose up '*--remove-orphans)
+    bash -c "${FAKE_DURING_RELEASE:-:}"
+    # A rollback names the previous images in the environment, over the failed release's .env.
+    [ "$image_tag" != unhealthy ] || [ -n "${API_IMAGE:-}" ]
+    ;;
+  *'node main.js contact-notice:'*)
+    if [ "$image_tag" = before-notices ]; then
+      echo "ERROR [Command] Unknown command \"${*: -1}\"; use create-admin or migrate:show|run|revert" >&2
+      exit 2
+    fi
+    [[ $* != *:waiting ]] || echo 11111111-2222-3333-4444-555555555555
+    ;;
+  'compose pull'* | 'compose up'* | 'compose exec'* | 'compose run'* | 'compose logs'* | 'compose ps'* | 'image prune'*) ;;
+  *) echo "fake docker: unsupported: $*" >&2 && exit 1 ;;
+esac

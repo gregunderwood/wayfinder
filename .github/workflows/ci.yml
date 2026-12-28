@@ -36,6 +36,7 @@ jobs:
 
       - run: .github/scripts/check-nuwa-pins.sh
       - run: node .github/scripts/check-deploy-condition.mjs
+      - run: .github/scripts/test-contact-notice-install.sh
       - run: npx nx format:check
       - run: npx nx affected -t lint test build
         env:
@@ -88,6 +89,9 @@ jobs:
 
       - name: Check the production compose override
         run: docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet
+
+      - name: Contact notices are sent once, retried and private
+        run: env -u COMPOSE_FILE .github/scripts/test-contact-notice.sh
 
       - name: Release onto an empty database, as a deploy does
         run: |

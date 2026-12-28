@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Records what would change instead of touching this machine's systemd.
+echo "$*" >>"$FAKE_SYSTEMCTL_LOG"
