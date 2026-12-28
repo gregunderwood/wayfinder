@@ -67,9 +67,9 @@ const HOME_DESCRIPTION =
     <section class="section wrap" aria-labelledby="contact">
       <h2 id="contact">Have something in mind?</h2>
       <p class="prose">
-        I’ve been building software since 2005, and I volunteer as the developer
-        for our community centre in the Kootenays. Tell me what you’re trying to
-        get done, in your own words. No technical terms needed.
+        I’ve been building software since 2005, and I live in Meadow Creek, in
+        the Kootenays. Tell me what you’re trying to get done, in your own
+        words. No technical terms needed.
       </p>
       <div class="actions">
         <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
