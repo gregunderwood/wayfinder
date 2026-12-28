@@ -1,5 +1,5 @@
 const PAGES = [
-  { path: '/', heading: /full-stack software engineer/i },
+  { path: '/', heading: /software, systems & innovation/i },
   { path: '/work', heading: /things i’ve built/i },
   { path: '/work/gateway', heading: /gateway/i },
   { path: '/work/tempestas', heading: /tempestas/i },
@@ -7,6 +7,7 @@ const PAGES = [
   { path: '/work/ptah', heading: /ptah/i },
   { path: '/about', heading: /a generalist, on purpose/i },
   { path: '/resume', heading: /greg underwood/i },
+  { path: '/community', heading: /kaslo makerspace/i },
 ];
 
 describe('public pages', () => {

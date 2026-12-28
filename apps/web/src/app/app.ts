@@ -146,6 +146,12 @@ import { Landscape } from './shared/landscape';
       color: var(--text);
       border-bottom-color: var(--accent);
     }
+    @media (max-width: 30rem) {
+      nav ul {
+        column-gap: 0.75rem;
+        font-size: 0.95rem;
+      }
+    }
     .site-footer {
       border-top: 1px solid var(--border);
       color: var(--muted);
@@ -202,6 +208,7 @@ export class App {
     { path: '/work', label: 'Work' },
     { path: '/about', label: 'About' },
     { path: '/resume', label: 'Résumé' },
+    { path: '/community', label: 'Community' },
   ];
 
   constructor() {

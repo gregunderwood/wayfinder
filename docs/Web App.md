@@ -18,8 +18,8 @@ and, under `/admin`, the CMS.
 ```
 core/      site.config.ts (identity + SITE_URL), seo.service.ts, structured-data.ts, sitemap.ts, markdown.ts,
            api.service.ts + api-error.interceptor.ts (the API seam), auth/ (admin session and guard)
-content/   hardcoded projects, skills and résumé — typed against @wayfinder/domain where the CMS will serve them
-features/  home, about, work (list + detail), resume, not-found; admin/ (login, shell, projects), lazy-loaded
+content/   hardcoded services, skills, résumé and community page — typed against @wayfinder/domain where the CMS will serve them
+features/  home, about, work (list + detail), resume, community, not-found; admin/ (login, shell, projects), lazy-loaded
 shared/    project-card, skill-matrix, brand-mark + landscape (the card's artwork as SVG)
 ```
 
@@ -48,7 +48,7 @@ outside it.
 ### Routes
 
 Public: `/` · `/about` · `/work` · `/work/:slug` · `/blog` · `/blog/:slug` · `/blog/tag/:tag` ·
-`/testimonials` · `/contact` · `/resume`. Admin: `/admin/login`, then `/admin/*` behind
+`/testimonials` · `/contact` · `/resume` · `/community`. Admin: `/admin/login`, then `/admin/*` behind
 `adminGuard`; all `RenderMode.Client`, `noindex` by meta tag and Caddy's `X-Robots-Tag`
 (not `robots.txt`, which would hide the `noindex`). The design is in [CMS.md § 3.3 Admin UI](CMS.md#33-admin-ui).
 Signed in, public pages show a signed-in bar and project pages an edit link; signed out, the footer
@@ -58,7 +58,8 @@ links to sign-in. Both are client-only, so prerendered HTML is the same for ever
 ### Rendering
 
 `app.routes.server.ts` sets each route's mode. `/`, `/work` and `/work/:slug` show projects, so
-they render per request from the API; `/about` and `/resume` are prerendered at build time. Route
+they render per request from the API; `/about`, `/resume` and `/community` are prerendered at build
+time. Route
 resolvers load the data as a `PageData` and set the status through `RESPONSE_INIT`: an unknown
 project slug answers a real **404**, and the API unreachable a **503** with `Retry-After`. During
 SSR, `InternalApiBackend` sends `/api` calls straight to the API container, and the transfer cache
@@ -68,6 +69,12 @@ design is in [CMS.md § 3.5](CMS.md#35-public-pages-from-the-api).
 
 The SSR host only renders for hosts in `security.allowedHosts` (`project.json`); any other `Host`
 header gets a 400 (Angular's SSRF guard). Override per environment with `NG_ALLOWED_HOSTS`.
+
+### The community meeting
+
+`content/community.ts` holds the meeting and its date. The home page decides on the server
+whether that day has ended in Pacific time, and hands the answer to the browser. The prerendered
+`/community` always announces the meeting, and the browser drops it afterwards.
 
 ### SEO
 
