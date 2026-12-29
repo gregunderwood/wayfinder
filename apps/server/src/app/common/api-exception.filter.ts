@@ -24,11 +24,16 @@ interface NormalisedResponse {
   validationErrors?: string[];
 }
 
+interface MiddlewareRefusal extends Error {
+  status: number;
+}
+
 const CODE_FOR_STATUS: Partial<Record<number, ApiErrorCode>> = {
   [HttpStatus.BAD_REQUEST]: ApiErrorCode.ValidationFailed,
   [HttpStatus.UNAUTHORIZED]: ApiErrorCode.Unauthorized,
   [HttpStatus.FORBIDDEN]: ApiErrorCode.Forbidden,
   [HttpStatus.NOT_FOUND]: ApiErrorCode.NotFound,
+  [HttpStatus.PAYLOAD_TOO_LARGE]: ApiErrorCode.PayloadTooLarge,
   [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: ApiErrorCode.UnsupportedMedia,
   [HttpStatus.TOO_MANY_REQUESTS]: ApiErrorCode.RateLimited,
 };
@@ -43,15 +48,22 @@ export class ApiExceptionFilter implements ExceptionFilter {
   }
 
   toErrorResponse(exception: unknown): ErrorResponse {
-    const errorResponse =
-      exception instanceof HttpException
-        ? this.fromHttpException(exception)
-        : this.fromUnexpectedError();
+    const errorResponse = this.translate(exception);
     const [status] = errorResponse;
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(describeForLog(exception));
     }
     return errorResponse;
+  }
+
+  private translate(exception: unknown): ErrorResponse {
+    if (exception instanceof HttpException) {
+      return this.fromHttpException(exception);
+    }
+    if (isMiddlewareRefusal(exception)) {
+      return this.fromMiddlewareRefusal(exception);
+    }
+    return this.fromUnexpectedError();
   }
 
   private fromHttpException(exception: HttpException): ErrorResponse {
@@ -81,6 +93,13 @@ export class ApiExceptionFilter implements ExceptionFilter {
     ];
   }
 
+  private fromMiddlewareRefusal({
+    status,
+    message,
+  }: MiddlewareRefusal): ErrorResponse {
+    return [status, { code: defaultCodeForStatus(status), message }];
+  }
+
   private fromUnexpectedError(): ErrorResponse {
     return [
       HttpStatus.INTERNAL_SERVER_ERROR,
@@ -98,6 +117,26 @@ function readExceptionResponse(exception: HttpException): NormalisedResponse {
   return Array.isArray(message)
     ? { code, details, validationErrors: message }
     : { code, details, message };
+}
+
+// Express middleware throws http-errors, not HttpException; `expose` marks a message meant for the client.
+function isMiddlewareRefusal(
+  exception: unknown,
+): exception is MiddlewareRefusal {
+  if (!(exception instanceof Error)) {
+    return false;
+  }
+  const { status, expose } = exception as Partial<
+    MiddlewareRefusal & { expose: boolean }
+  >;
+  return expose === true && status !== undefined && isClientError(status);
+}
+
+function isClientError(status: number): boolean {
+  return (
+    status >= HttpStatus.BAD_REQUEST &&
+    status < HttpStatus.INTERNAL_SERVER_ERROR
+  );
 }
 
 function defaultCodeForStatus(status: number): ApiErrorCode {
