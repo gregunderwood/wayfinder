@@ -12,6 +12,8 @@ export const MIGRATION_COMMAND_PREFIX = 'migrate:';
 export const SUCCESS_EXIT_CODE = 0;
 export const USAGE_ERROR_EXIT_CODE = 2;
 
+const KEY_CHECK_TIME_LIMIT_MS = 60_000;
+
 const logger = new Logger('Migrations');
 
 const MIGRATION_COMMANDS: Record<
@@ -77,6 +79,7 @@ async function runPendingMigrations(
   await requireKeyMatchesStoredData(
     dataSource,
     new DataCipher(readDataEncryptionKey(env)),
+    KEY_CHECK_TIME_LIMIT_MS,
   );
   const appliedMigrations = await dataSource.runMigrations({
     transaction: 'each',

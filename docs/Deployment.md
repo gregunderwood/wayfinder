@@ -114,19 +114,27 @@ on `main`, which deploys with the old scripts.
 
 ### A release refused for its key
 
-A deploy that fails with `DATA_ENCRYPTION_KEY does not match the stored data` was given a key that
-cannot read what is already encrypted. The old release is still serving with its own key, and nothing
-was migrated. The log names both keys by id, the first 8 characters of the SHA-256 of the key's bytes.
+`DATA_ENCRYPTION_KEY does not match the stored data` means that nothing stored can be read with the
+key the release was given. The log names the keys by id, the first 8 characters of the SHA-256 of the
+key's bytes: the current one, then the ones the data names, commonest first.
 
-1. Put the earlier value back. Parameter Store keeps the history:
+- **From a deploy**, the old release is still serving with its own key, and nothing was migrated.
+- **From the API starting**, such as after restoring a backup made under another key, the API is down
+  and Docker keeps retrying it. Project pages answer 503, and the form cannot send.
+
+Put the earlier key back if it exists anywhere; only if it does not,
+[clear what nobody can read](#when-the-earlier-key-is-gone). None of these commands puts a key in the
+shell history.
+
+1. **Look in Parameter Store's history**, from your own machine:
 
    ```bash
    aws ssm get-parameter-history --profile wayfinder --region ca-central-1 \
      --name /wayfinder/production/data-encryption-key --query 'Parameters[].[Version,LastModifiedDate]'
    ```
 
-   The right version is the one whose id the log says encrypted the data. This prints a version's id
-   without showing the key:
+   This prints a version's id without showing the key. The right version has the id the log says
+   encrypted the data:
 
    ```bash
    aws ssm get-parameter --profile wayfinder --region ca-central-1 --with-decryption \
@@ -134,13 +142,76 @@ was migrated. The log names both keys by id, the first 8 characters of the SHA-2
      xxd -r -p | sha256sum | cut -c1-8
    ```
 
-   Make that value current again with `aws ssm put-parameter --overwrite`.
+   Make that version current again:
 
-2. Run the Deploy workflow again.
+   ```bash
+   aws ssm put-parameter --profile wayfinder --region ca-central-1 --type SecureString --overwrite \
+     --name /wayfinder/production/data-encryption-key --value "$(
+       aws ssm get-parameter --profile wayfinder --region ca-central-1 --with-decryption \
+         --name /wayfinder/production/data-encryption-key:<version> --query Parameter.Value --output text
+     )"
+   ```
 
-The API makes the same check when it starts, so after restoring a backup made under another key it
-exits with the same message and Docker keeps retrying it. Releases from before this check do not
-make it: rolling back to one with a wrong key starts it, and it stores messages nobody can read.
+2. **If it is not there, look on the host.** After a refused deploy, `/opt/wayfinder/.env` still holds
+   the serving release's key. From [a shell there](#getting-a-shell), check its id:
+
+   ```bash
+   sed -n 's/^DATA_ENCRYPTION_KEY=//p' /opt/wayfinder/.env | xxd -r -p | sha256sum | cut -c1-8
+   ```
+
+   If it is the right one, show it with the first part of that command alone, then paste it at the
+   prompt on your own machine, which does not show it:
+
+   ```bash
+   read -rsp 'Key: ' data_encryption_key && aws ssm put-parameter --profile wayfinder \
+     --region ca-central-1 --type SecureString --overwrite \
+     --name /wayfinder/production/data-encryption-key --value "$data_encryption_key"
+   unset data_encryption_key
+   ```
+
+3. **Run the Deploy workflow.** The host reads the key only during a deploy.
+
+Releases from before this check do not make it: rolling back to one with a wrong key starts it, and it
+stores messages nobody can read.
+
+If the log says `Could not check DATA_ENCRYPTION_KEY`, the API started without an answer. Sign in: if
+that works, the key is right.
+
+### When the earlier key is gone
+
+Do this when the key that encrypted the data is lost, when a restored backup was made under a key that
+no longer exists, or when the only stored value is damaged so that it names a key that never was.
+
+**What is lost:** every contact message the current key cannot read, and the admin account, which you
+create again. Projects are not encrypted, and stay.
+
+1. From [a shell on the host](#getting-a-shell), stop the API, so nothing is written meanwhile, and
+   take a backup, in case the key turns up:
+
+   ```bash
+   sudo -i
+   cd /opt/wayfinder && docker compose stop api
+   (set -a && . /etc/wayfinder/backup.env && set +a && host/backup-database.sh before-clearing-unreadable)
+   ```
+
+2. Delete what the current key cannot read. Its id is the first one in the log, after `it is key`:
+
+   ```bash
+   docker compose exec -T postgres psql -U wayfinder -d wayfinder -v readable='v1:<current key id>:%' <<'SQL'
+   BEGIN;
+   DELETE FROM contact_messages WHERE encrypted_name NOT LIKE :'readable';
+   DELETE FROM admin_users WHERE encrypted_email NOT LIKE :'readable';
+   COMMIT;
+   SQL
+   ```
+
+3. Start the API with the current key. **After a refused deploy**, run the Deploy workflow again,
+   because `.env` still has the old key. **Otherwise**, `docker compose up -d --wait api`.
+4. Create the admin again, with the password typed at the prompt:
+
+   ```bash
+   docker compose exec api node main.js create-admin --email <address>
+   ```
 
 ### What a rollback leaves alone
 

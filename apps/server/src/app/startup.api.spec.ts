@@ -72,6 +72,31 @@ describe('starting the API', () => {
     });
   });
 
+  it('starts when the stored data cannot be checked in time', async () => {
+    const warned = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    await storeAdmin();
+    const lockHolder = database.dataSource.createQueryRunner();
+    await lockHolder.startTransaction();
+    await lockHolder.query(
+      'LOCK TABLE contact_messages IN ACCESS EXCLUSIVE MODE',
+    );
+    try {
+      expect(await healthOf(await startApi())).toEqual({
+        status: 'ok',
+        databaseReachable: true,
+      });
+    } finally {
+      await lockHolder.rollbackTransaction();
+      await lockHolder.release();
+    }
+
+    expect(warned).toHaveBeenCalledWith(
+      expect.stringContaining('Could not check DATA_ENCRYPTION_KEY'),
+    );
+  });
+
   it('refuses to start, and never listens, with a key that cannot read the stored data', async () => {
     await storeAdmin();
     vi.stubEnv(

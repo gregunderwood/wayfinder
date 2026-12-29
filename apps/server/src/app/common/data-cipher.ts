@@ -15,6 +15,9 @@ const KEY_PATTERN = /^[0-9a-f]{64}$/i;
 
 // For Postgres, whose substring() returns the group.
 export const STORED_KEY_ID_PATTERN = `^${FORMAT_VERSION}:([0-9a-f]{${KEY_ID_LENGTH}}):`;
+export const STORED_PREFIX_LENGTH = storedPrefixOf(
+  '0'.repeat(KEY_ID_LENGTH),
+).length;
 
 export enum DecryptionFailure {
   WrongKey = 'wrong key',
@@ -104,6 +107,10 @@ export function readDataEncryptionKey(env: EnvLookup): Buffer {
 
 function identifyKey(key: Buffer): string {
   return createHash('sha256').update(key).digest('hex').slice(0, KEY_ID_LENGTH);
+}
+
+export function storedPrefixOf(keyId: string): string {
+  return `${FORMAT_VERSION}:${keyId}:`;
 }
 
 function serialise({ keyId, iv, authTag, ciphertext }: EncryptedValue): string {

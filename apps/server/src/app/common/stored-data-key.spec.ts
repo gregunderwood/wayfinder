@@ -13,6 +13,7 @@ import {
 } from './stored-data-key';
 
 const SENDER = 'ada@example.com';
+const TIME_LIMIT_MS = 1_000;
 
 describe('requireKeyMatchesStoredData', () => {
   const database = useTestDatabase();
@@ -28,7 +29,11 @@ describe('requireKeyMatchesStoredData', () => {
   });
 
   function check(cipher: DataCipher): Promise<void> {
-    return requireKeyMatchesStoredData(database.dataSource, cipher);
+    return requireKeyMatchesStoredData(
+      database.dataSource,
+      cipher,
+      TIME_LIMIT_MS,
+    );
   }
 
   async function storeAdmin(encryptedEmail: string): Promise<void> {
@@ -125,22 +130,62 @@ describe('requireKeyMatchesStoredData', () => {
     });
   });
 
-  it('lets the right key back in after a wrong one stored messages, and says some are lost', async () => {
+  it('lets the right key back in after a wrong one stored messages', async () => {
     await storeAdmin(rightCipher.encrypt(SENDER));
     await storeMessage(wrongCipher.encrypt(SENDER));
 
     await expect(check(rightCipher)).resolves.toBeUndefined();
-
-    expect(warnings).toEqual([expect.stringContaining(wrongCipher.keyId)]);
   });
 
-  it('reports a database it cannot reach as that, not as a wrong key', async () => {
+  it('lists the commonest keys first, and only counts the rest', async () => {
+    const readable = rightCipher.encrypt(SENDER);
+    await storeAdmin(readable);
+    await storeMessage(readable);
+    for (const madeUpKeyId of [
+      '00000001',
+      '00000002',
+      '00000003',
+      '00000004',
+    ]) {
+      await storeMessage(readable.replace(rightCipher.keyId, madeUpKeyId));
+    }
+
+    await expect(check(wrongCipher)).rejects.toThrow(
+      `encrypted with key ${rightCipher.keyId}, 00000001, 00000002 and 2 more`,
+    );
+  });
+
+  it.each([
+    ['the right key', rightCipher],
+    ['a wrong key', wrongCipher],
+  ])(
+    'goes on with %s, and says so, when it cannot finish in time',
+    async (_case, cipher) => {
+      await storeAdmin(rightCipher.encrypt(SENDER));
+      const lockHolder = database.dataSource.createQueryRunner();
+      await lockHolder.startTransaction();
+      await lockHolder.query(
+        'LOCK TABLE contact_messages IN ACCESS EXCLUSIVE MODE',
+      );
+      try {
+        await expect(check(cipher)).resolves.toBeUndefined();
+      } finally {
+        await lockHolder.rollbackTransaction();
+        await lockHolder.release();
+      }
+
+      expect(warnings).toEqual([
+        expect.stringMatching(/Could not check .* statement timeout/),
+      ]);
+    },
+  );
+
+  it('goes on, and says so, when the database is lost', async () => {
     await storeAdmin(rightCipher.encrypt(SENDER));
     await database.takeOffline();
 
-    const failure = await check(wrongCipher).catch((error: unknown) => error);
+    await expect(check(wrongCipher)).resolves.toBeUndefined();
 
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure).not.toBeInstanceOf(StoredDataKeyMismatchError);
+    expect(warnings).toEqual([expect.stringContaining('Could not check')]);
   });
 });

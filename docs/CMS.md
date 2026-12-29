@@ -99,17 +99,26 @@ data. Losing the key loses every layer-3 value.
 checks it before migrating, so a release with a wrong key ends while the old one still serves, and
 the API checks it again before it listens. The check compares key ids and decrypts nothing:
 
-| Stored values                      | Result                                                        |
-| ---------------------------------- | ------------------------------------------------------------- |
-| None, or no tables yet             | Passes: there is nothing to read                              |
-| At least one names the current key | Passes; a warning lists any other key ids it found            |
-| They name only other keys          | Refused; the log gives the key ids, never a key or a value    |
-| Only damaged ones that name no key | Passes: damage is not a wrong key                             |
-| The database cannot be reached     | The connection error, as for any other command or API startup |
+| Stored values                             | Result                                                       |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| None, or no tables yet                    | Passes: there is nothing to read                             |
+| At least one names the current key        | Passes, however many others are damaged or name another key  |
+| They name only other keys                 | Refused; the log gives a few key ids, never a key or a value |
+| Only damaged ones that name no key        | Passes: damage is not a wrong key                            |
+| The check fails or runs out of time       | Passes with a warning that the key was not checked           |
+| The database cannot be reached at startup | The connection error, as without the check                   |
 
 It reads every `text` column named `encrypted_<field>`, so a new encrypted column is covered by its
-name alone. Reading one value is enough on purpose: a stricter rule would let one damaged row, or
+name alone. **When in doubt it passes**, on purpose: a stricter rule would let one damaged row, or
 messages stored under a wrong key, keep the right key out.
+
+**It must stay cheap, because anyone can add messages.** It reads only the first characters of each
+value, starts with the smallest table (the single admin row) and stops at the first value under the
+current key. Only when there is none does it look at what the values do name, from the first 1,000.
+Each query is stopped after 3 seconds at startup, and after a minute in `migrate:run`.
+
+When the stored data can no longer be read at all, see
+[Deployment](Deployment.md#when-the-earlier-key-is-gone).
 
 ### 3.2 Auth
 
