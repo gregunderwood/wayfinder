@@ -294,6 +294,7 @@ describe('migration commands', () => {
       { name: 'is_archived', type: 'boolean' },
       { name: 'created_at', type: 'timestamp with time zone' },
       { name: 'updated_at', type: 'timestamp with time zone' },
+      { name: 'announced_at', type: 'timestamp with time zone' },
     ]);
   });
 

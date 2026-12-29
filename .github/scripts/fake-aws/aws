@@ -1,6 +1,52 @@
 #!/usr/bin/env bash
-# Stands in for S3: `aws s3 cp <file> s3://<bucket>/<key> ...` copies into $FAKE_S3.
+# Stands in for the AWS calls a deploy, a backup and a notice make. S3 is the folder $FAKE_S3, every accepted notice is
+# a line of $FAKE_SNS, and a command sent to the host runs here. The topic refuses notices while $FAKE_SNS_REFUSES is set.
 set -euo pipefail
-[ "$1 $2" = 's3 cp' ] || { echo "fake aws: unsupported: $*" >&2; exit 1; }
-destination="$FAKE_S3/${4#s3://}"
-mkdir -p "$(dirname "$destination")" && cp "$3" "$destination"
+
+main() {
+  case "$1 $2" in
+    's3 cp') copy_to_s3 "$3" "$4" ;;
+    'sns publish') accept_notice "$@" ;;
+    'ssm get-parameter') echo stand-in-secret ;;
+    'ec2 describe-instances') echo 'i-stand-in 127.0.0.1' ;;
+    'ssm send-command') run_on_host "$(option --parameters "$@")" ;;
+    'ssm get-command-invocation') describe_command "$(option --query "$@")" ;;
+    *) echo "fake aws: unsupported: $*" >&2 && exit 1 ;;
+  esac
+}
+
+copy_to_s3() {
+  local destination="$FAKE_S3/${2#s3://}"
+  mkdir -p "$(dirname "$destination")" && cp "$1" "$destination"
+}
+
+accept_notice() {
+  if [ -n "${FAKE_SNS_REFUSES:-}" ]; then
+    echo 'fake aws: the topic refused the notice' >&2
+    exit 1
+  fi
+  echo "$*" >>"$FAKE_SNS"
+  bash -c "${FAKE_SNS_ONCE_ACCEPTED:-:}"
+}
+
+run_on_host() {
+  local command_status=Success
+  env -u NUWA_CONFIG bash -c "$(jq -r '.commands[0]' <<<"$1")" >"$FAKE_SSM/output" 2>"$FAKE_SSM/errors" </dev/null || command_status=Failed
+  echo "$command_status" >"$FAKE_SSM/status"
+  echo stand-in-command
+}
+
+describe_command() {
+  if [ "$1" = Status ]; then cat "$FAKE_SSM/status"; else cat "$FAKE_SSM/output" "$FAKE_SSM/errors"; fi
+}
+
+option() {
+  local name=$1
+  shift
+  while [ $# -gt 1 ]; do
+    [ "$1" != "$name" ] || { echo "$2"; return; }
+    shift
+  done
+}
+
+main "$@"

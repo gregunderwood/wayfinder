@@ -1,6 +1,5 @@
 import { parseArgs } from 'node:util';
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import {
   AdminAccountError,
   AdminAccountsService,
@@ -8,11 +7,7 @@ import {
 import { AdminUserEntity } from './app/auth/models';
 import { SystemClock } from './app/common/clock';
 import { DataCipher, readDataEncryptionKey } from './app/common/data-cipher';
-import {
-  databaseOptions,
-  type EnvLookup,
-  readDatabaseConfig,
-} from './database';
+import { type EnvLookup, withDatabase } from './database';
 import { SUCCESS_EXIT_CODE, USAGE_ERROR_EXIT_CODE } from './migrate';
 
 export const CREATE_ADMIN_COMMAND = 'create-admin';
@@ -42,19 +37,14 @@ export async function runCreateAdminCommand(
 
   const cipher = new DataCipher(readDataEncryptionKey(env));
   const password = await readPassword();
-  const dataSource = await new DataSource(
-    databaseOptions(readDatabaseConfig(env)),
-  ).initialize();
-  try {
+  return withDatabase(env, (dataSource) => {
     const adminAccounts = new AdminAccountsService(
       dataSource.getRepository(AdminUserEntity),
       cipher,
       new SystemClock(),
     );
-    return await applyRequest(adminAccounts, request, password);
-  } finally {
-    await dataSource.destroy();
-  }
+    return applyRequest(adminAccounts, request, password);
+  });
 }
 
 function parseCreateAdminArguments(

@@ -3,6 +3,11 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app/app.module';
 import { configureApp } from './app/configure-app';
+import {
+  CONTACT_NOTICE_COMMAND_PREFIX,
+  isContactNoticeCommand,
+  runContactNoticeCommand,
+} from './contact-notice';
 import { CREATE_ADMIN_COMMAND, runCreateAdminCommand } from './create-admin';
 import type { EnvLookup } from './database';
 import {
@@ -50,8 +55,14 @@ function runCommand(
   if (isMigrationCommand(command)) {
     return runMigrationCommand(command, env);
   }
+  if (isContactNoticeCommand(command)) {
+    return runContactNoticeCommand(command, env, {
+      input: process.stdin,
+      output: process.stdout,
+    });
+  }
   Logger.error(
-    `Unknown command "${command}"; use ${CREATE_ADMIN_COMMAND} or ${MIGRATION_COMMAND_PREFIX}show|run|revert`,
+    `Unknown command "${command}"; use ${CREATE_ADMIN_COMMAND}, ${MIGRATION_COMMAND_PREFIX}show|run|revert or ${CONTACT_NOTICE_COMMAND_PREFIX}waiting|announced`,
     'Command',
   );
   return Promise.resolve(USAGE_ERROR_EXIT_CODE);

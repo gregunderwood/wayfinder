@@ -1,0 +1,11 @@
+[Unit]
+Description=Announce new @APP_NAME@ contact messages through the alerts topic
+
+[Service]
+Type=oneshot
+EnvironmentFile=@HOST_CONFIG_DIRECTORY@/contact-notice.env
+WorkingDirectory=@APP_DIRECTORY@
+StateDirectory=@APP_NAME@-contact-notice
+StateDirectoryMode=0700
+TimeoutStartSec=4min
+ExecStart=@APP_DIRECTORY@/deploy/contact-notice/announce.sh
