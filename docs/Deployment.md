@@ -115,7 +115,13 @@ on `main`, which deploys with the old scripts.
 ### A release refused for its key
 
 `DATA_ENCRYPTION_KEY does not match the stored data` means that nothing stored can be read with the
-key the release was given. Nothing is lost yet. The log names keys by id, never by value:
+key the release was given. Nothing is lost yet.
+
+**Do not roll back, and do not deploy or merge until a step below says so.** A release from before this
+check would start with the wrong key, store messages nobody can read, and replace the last copies of
+the right key on the host.
+
+The log names keys by id, never by value:
 
 ```text
 it is key <current id>, and the data was encrypted with key <earlier id>
@@ -164,8 +170,7 @@ On your own machine:
 
 #### Look for the key on the host
 
-After a refused deploy the serving release's key is still here, in `.env` and in its container. **Do
-not deploy or merge before step 2**: a deploy that succeeds replaces both.
+After a refused deploy the serving release's key is still here, in `.env` and in its container.
 
 1. Open [a shell on the host](#getting-a-shell), as root, in `/opt/wayfinder`.
 2. Save every copy the host has, in a file only root can read. It is safe to run twice. You see how
@@ -213,13 +218,27 @@ not deploy or merge before step 2**: a deploy that succeeds replaces both.
 7. Run the Deploy workflow, then sign in to the site. If it works, remove the saved copies on the
    host: `rm /root/wayfinder-env-copies`.
 
-#### Two more things to know
+#### If the log says `Could not check DATA_ENCRYPTION_KEY`
 
-Releases from before this check do not make it: rolling back to one with a wrong key starts it, and it
-stores messages nobody can read.
+The API started without an answer, so it may be running with a wrong key. Sign in to the site, in a
+private window. **If that works, the key is right** and there is nothing to do. If it does not:
 
-If the log says `Could not check DATA_ENCRYPTION_KEY`, the API started without an answer. Sign in: if
-that works, the key is right.
+1. Open [a shell on the host](#getting-a-shell), as root, in `/opt/wayfinder`.
+2. Stop the API, so it stores no more messages under a wrong key:
+
+   ```bash
+   docker compose stop api
+   ```
+
+3. Find the earlier id, which this log does not give. You see it on the `admin` line, after `v1:`:
+
+   ```bash
+   docker compose exec -T postgres psql -U wayfinder -d wayfinder \
+     -c "SELECT 'admin' AS stored, left(encrypted_email, 12) AS starts_with FROM admin_users"
+   ```
+
+4. Look for the key with that id [in Parameter Store](#look-for-the-key-in-parameter-store), then [on
+   the host](#look-for-the-key-on-the-host).
 
 ### When the earlier key is gone
 
@@ -269,29 +288,37 @@ again if the key turns up. Projects are not encrypted.
    means nothing was deleted**, because the value is not the one in the table:
 
    ```bash
-   test -s /root/wayfinder-env-copies && docker compose exec -T postgres \
+   grep -q '^DATA_ENCRYPTION_KEY=' /root/wayfinder-env-copies && docker compose exec -T postgres \
      psql -U wayfinder -d wayfinder -v starts_with='<starts_with of the admin line>' <<'SQL'
    DELETE FROM admin_users WHERE left(encrypted_email, 12) = :'starts_with';
    SQL
    ```
 
-   If you see nothing at all, no copies were saved: go back and [save them](#look-for-the-key-on-the-host).
+   If you see no `DELETE` at all, no key was saved: go back and [save them](#look-for-the-key-on-the-host).
 
 6. Create the admin again under the key in Parameter Store, typing the password at the prompt. You see
-   `Admin created.`:
+   `Admin created.` This too runs only if the keys were saved:
 
    ```bash
-   DATA_ENCRYPTION_KEY=$(aws ssm get-parameter --region ca-central-1 --with-decryption \
-     --name /wayfinder/production/data-encryption-key --query Parameter.Value --output text) \
+   grep -q '^DATA_ENCRYPTION_KEY=' /root/wayfinder-env-copies &&
+     DATA_ENCRYPTION_KEY=$(aws ssm get-parameter --region ca-central-1 --with-decryption \
+       --name /wayfinder/production/data-encryption-key --query Parameter.Value --output text) \
      docker compose run --rm api node main.js create-admin --email <address>
    ```
 
 7. Run the Deploy workflow, which gives the API the same key and starts it.
 8. Sign in to the site. The old messages are listed as unreadable.
 
-Keep `/root/wayfinder-env-copies` until you are certain its keys read nothing. It is on the host's own
-disk, so a replaced host loses it. Only then delete the unreadable messages, one by one in the admin;
-any left are deleted 12 months after they arrived.
+**Keep the saved copies until you are certain their keys read nothing**, then delete them on the host
+with `rm /root/wayfinder-env-copies`. Do not leave the file for good: it also holds the database
+password and the secret that signs sessions. It is on the host's own disk, so a replaced host loses it.
+
+The unreadable messages can go at the same time, one by one in the admin. Any left are deleted 12 months
+after they arrived.
+
+**If the earlier key turns up after all**, put it back and the old messages can be read again. The new
+admin and every message since then become the unreadable ones, so signing in fails until you replace the
+admin once more: repeat the steps above, where the `messages` lines with the current id are now expected.
 
 ### What a rollback leaves alone
 
