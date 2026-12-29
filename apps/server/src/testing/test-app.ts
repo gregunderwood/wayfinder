@@ -102,7 +102,7 @@ export function cookieValues(setCookies: string[]): Record<string, string> {
   );
 }
 
-function stubTestEnvironment(databaseName: string): void {
+export function stubTestEnvironment(databaseName: string): void {
   const server = inject('testDatabaseServer');
   vi.stubEnv('DATABASE_HOST', server.host);
   vi.stubEnv('DATABASE_PORT', String(server.port));

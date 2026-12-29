@@ -44,6 +44,8 @@ that list (`node main.js migrate:run`), not by scanning the directory.
 ## Pitfalls
 
 - **`DATABASE_PASSWORD is not set`.** There is no default on purpose; copy `.env.example` to `.env`.
+- **`DATA_ENCRYPTION_KEY does not match the stored data`.** The key in `.env` changed after the local
+  database stored something. Put the old one back, or start over with `docker compose down -v`.
 - **`docker: permission denied` on the socket.** Add yourself to the `docker` group, then log out
   and back in.
 

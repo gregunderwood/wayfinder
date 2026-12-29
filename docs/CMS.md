@@ -26,6 +26,7 @@ Built:
 - [../apps/server/src/app/configure-app.ts](../apps/server/src/app/configure-app.ts) — global prefix, `trust proxy`, cookies, validation; shared by `main.ts` and the API tests
 - [../apps/server/src/app/common/clock.ts](../apps/server/src/app/common/clock.ts) — `Clock`, `SystemClock`, and `FixedClock` for tests
 - [../apps/server/src/app/common/data-cipher.ts](../apps/server/src/app/common/data-cipher.ts) — layer-3 encryption
+- [../apps/server/src/app/common/stored-data-key.ts](../apps/server/src/app/common/stored-data-key.ts) — refuses a key that cannot read the stored data
 - [../apps/server/src/app/common/json-only-writes.guard.ts](../apps/server/src/app/common/json-only-writes.guard.ts) — the CSRF rule
 - [../apps/server/src/app/auth/](../apps/server/src/app/auth/) — module, controller, `auth.service.ts` (sessions), `admin-accounts.service.ts` (the account), `access-tokens.ts`, `admin.guard.ts`, `current-user.decorator.ts`, `session-cookies.ts`, `models.ts`, `dto/`
 - [../apps/server/src/create-admin.ts](../apps/server/src/create-admin.ts) — the `create-admin` command
@@ -92,6 +93,22 @@ second admin to look up.
 **The key is part of the backup plan.** A restored dump is unreadable without
 `DATA_ENCRYPTION_KEY`, so the restore drill (3.1) proves the key is recoverable as well as the
 data. Losing the key loses every layer-3 value.
+
+**A key that cannot read the stored data stops the API** (`common/stored-data-key.ts`). `migrate:run`
+checks it before migrating, so a release with a wrong key ends while the old one still serves, and
+the API checks it again before it listens. The check compares key ids and decrypts nothing:
+
+| Stored values                      | Result                                                        |
+| ---------------------------------- | ------------------------------------------------------------- |
+| None, or no tables yet             | Passes: there is nothing to read                              |
+| At least one names the current key | Passes; a warning lists any other key ids it found            |
+| They name only other keys          | Refused; the log gives the key ids, never a key or a value    |
+| Only damaged ones that name no key | Passes: damage is not a wrong key                             |
+| The database cannot be reached     | The connection error, as for any other command or API startup |
+
+It reads every `text` column named `encrypted_<field>`, so a new encrypted column is covered by its
+name alone. Reading one value is enough on purpose: a stricter rule would let one damaged row, or
+messages stored under a wrong key, keep the right key out.
 
 ### 3.2 Auth
 
@@ -408,10 +425,8 @@ and the exception filter logs only 5xx errors. `contact.api.spec.ts` checks all 
 unreadable, and it can still be marked, archived and deleted. The API logs its id and the kind of
 failure (`DecryptionFailure`), nothing else.
 
-**If the key was changed**, sign-in answers 500 until the old key is back, because the admin's email
-address was encrypted with it. The health check stays green, and the form keeps accepting messages,
-now encrypted with the new key. Putting the old key back makes the earlier messages readable again
-and makes the ones sent in between unreadable, so do it early.
+**If the key was changed**, the API refuses to start, so no message is ever stored under a key that
+cannot read the others ([Sensitive data](#sensitive-data)).
 
 **No response under `/api/admin` may be stored.** `configureApp` puts `Cache-Control: no-store` on
 all of them, refusals included, so a browser keeps no copy of a decrypted message on disk.

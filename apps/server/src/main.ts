@@ -29,7 +29,7 @@ async function serveApi(): Promise<void> {
 async function runFromCommandLine(): Promise<void> {
   const [, , command, ...commandArguments] = process.argv;
   if (command === undefined) {
-    return serveApi();
+    return serveApi().catch(exitBecauseApiCannotStart);
   }
   try {
     process.exit(await runCommand(command, commandArguments));
@@ -37,6 +37,11 @@ async function runFromCommandLine(): Promise<void> {
     Logger.error(`${command} failed: ${String(error)}`, 'Command');
     process.exit(FAILURE_EXIT_CODE);
   }
+}
+
+function exitBecauseApiCannotStart(error: unknown): never {
+  Logger.error(`The API did not start: ${String(error)}`, 'Bootstrap');
+  process.exit(FAILURE_EXIT_CODE);
 }
 
 function runCommand(

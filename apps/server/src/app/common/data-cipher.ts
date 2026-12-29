@@ -13,6 +13,9 @@ const KEY_ID_LENGTH = 8;
 const FORMAT_VERSION = 'v1';
 const KEY_PATTERN = /^[0-9a-f]{64}$/i;
 
+// For Postgres, whose substring() returns the group.
+export const STORED_KEY_ID_PATTERN = `^${FORMAT_VERSION}:([0-9a-f]{${KEY_ID_LENGTH}}):`;
+
 export enum DecryptionFailure {
   WrongKey = 'wrong key',
   UnknownFormat = 'unknown format',
@@ -37,7 +40,7 @@ export interface EncryptedValue {
 
 // Each value names the key that sealed it, so a rotated key fails loudly instead of decrypting garbage.
 export class DataCipher {
-  private readonly keyId: string;
+  readonly keyId: string;
 
   constructor(private readonly key: Buffer) {
     if (key.length !== KEY_BYTES) {

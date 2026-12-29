@@ -60,8 +60,10 @@ mounted, so Postgres can never quietly write to the root disk. `release.sh` then
 1. **Backs up** to `postgres/<timestamp>-pre-deploy-<sha>.dump` in the backup bucket, so there is
    a restore point from just before every release. A failed backup stops the deploy.
 2. **Migrates with the new API image** (`node main.js migrate:run`) while the old containers
-   still serve. If a migration fails, it rolls itself back, any earlier ones from the same run are
-   reverted, and the deploy stops with the old release serving.
+   still serve. It first checks that `DATA_ENCRYPTION_KEY` can read the stored data, and
+   [stops the deploy if it cannot](#a-release-refused-for-its-key). If a migration fails, it rolls
+   itself back, any earlier ones from the same run are reverted, and the deploy stops with the old
+   release serving.
 3. **Switches** every container and waits for its healthcheck.
 4. **If the new release never becomes healthy,** it restores the previous images, then reverts
    exactly the migrations it applied, still with the new image (only it has their `down`), and
@@ -102,6 +104,36 @@ never become healthy under them. Nothing runs the smoke check afterwards, so loo
 `host/activate-release.sh` is on the host only once a nuwa deploy has unpacked there. If the first
 one stops before that, the previous release is still serving; to change it, revert the nuwa commit
 on `main`, which deploys with the old scripts.
+
+### A release refused for its key
+
+A deploy that fails with `DATA_ENCRYPTION_KEY does not match the stored data` was given a key that
+cannot read what is already encrypted. The old release is still serving with its own key, and nothing
+was migrated. The log names both keys by id, the first 8 characters of the SHA-256 of the key's bytes.
+
+1. Put the earlier value back. Parameter Store keeps the history:
+
+   ```bash
+   aws ssm get-parameter-history --profile wayfinder --region ca-central-1 \
+     --name /wayfinder/production/data-encryption-key --query 'Parameters[].[Version,LastModifiedDate]'
+   ```
+
+   The right version is the one whose id the log says encrypted the data. This prints a version's id
+   without showing the key:
+
+   ```bash
+   aws ssm get-parameter --profile wayfinder --region ca-central-1 --with-decryption \
+     --name /wayfinder/production/data-encryption-key:<version> --query Parameter.Value --output text |
+     xxd -r -p | sha256sum | cut -c1-8
+   ```
+
+   Make that value current again with `aws ssm put-parameter --overwrite`.
+
+2. Run the Deploy workflow again.
+
+The API makes the same check when it starts, so after restoring a backup made under another key it
+exits with the same message and Docker keeps retrying it. Releases from before this check do not
+make it: rolling back to one with a wrong key starts it, and it stores messages nobody can read.
 
 ### What a rollback leaves alone
 
@@ -215,7 +247,8 @@ aws sns subscribe --profile wayfinder --region us-east-1 --protocol email \
 
   Changing `jwt-secret` signs every session out. **Never change `data-encryption-key`**: the
   encrypted columns can only be read with the key that wrote them, and backups hold the same
-  ciphertext, so a lost key is lost data.
+  ciphertext, so a lost key is lost data. A deploy with a changed one
+  [is refused](#a-release-refused-for-its-key).
 
 - **Backups** run nightly at 10:30 UTC: `pg_dump` to the data volume, checked with
   `pg_restore --list`, then uploaded to `s3://wayfinder-backups-742188596859/postgres/<timestamp>.dump`.
