@@ -31,7 +31,7 @@ a_release_with_a_wrong_key_stops_before_the_switch() {
 
 the_api_does_not_start_with_a_wrong_key() {
   local exit_code=0
-  with_wrong_key timeout "$API_EXIT_TIMEOUT_SECONDS" docker compose run --rm --no-deps -T api >"$output" 2>&1 || exit_code=$?
+  with_wrong_key timeout --foreground "$API_EXIT_TIMEOUT_SECONDS" docker compose run --rm --no-deps -T api >"$output" 2>&1 || exit_code=$?
   [ "$exit_code" = 1 ] || fail "the API ended with $exit_code instead of refusing to start"
   assert_refused_without_secrets
   report 'The API does not start with a wrong key.'
