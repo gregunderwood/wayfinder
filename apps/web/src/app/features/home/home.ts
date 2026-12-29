@@ -6,7 +6,9 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ProjectSummary } from '@wayfinder/domain';
+import { COMMUNITY_POINTER } from '../../content/community';
 import { SERVICES } from '../../content/services';
+import { readWhetherMeetingHadEndedAtRender } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
 import { CONTACT_PATH, PERSON } from '../../core/site.config';
 import { buildHomePersonJsonLd } from '../../core/structured-data';
@@ -42,6 +44,14 @@ const HOME_DESCRIPTION =
       <div class="actions">
         <a class="btn btn-primary" [routerLink]="contactPath">Get in touch</a>
       </div>
+      <p class="pointer">
+        {{ communityPointer.statement }}
+        <a routerLink="/community">{{
+          isMeetingOver
+            ? communityPointer.linkTextAfterMeeting
+            : communityPointer.linkTextBeforeMeeting
+        }}</a>
+      </p>
     </section>
     <wf-landscape hasTreesAndSlope />
 
@@ -110,6 +120,10 @@ const HOME_DESCRIPTION =
     .lead {
       text-wrap: pretty;
     }
+    .pointer {
+      margin: var(--space-4) 0 0;
+      text-wrap: pretty;
+    }
     .tagline {
       font-size: 1.2rem;
       font-weight: 600;
@@ -135,6 +149,8 @@ export class Home {
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);
   protected readonly services = SERVICES;
+  protected readonly communityPointer = COMMUNITY_POINTER;
+  protected readonly isMeetingOver = readWhetherMeetingHadEndedAtRender();
 
   constructor() {
     inject(SeoService).set({

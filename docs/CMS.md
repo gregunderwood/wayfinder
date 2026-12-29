@@ -333,7 +333,7 @@ signed in.
 ### 3.5 Public pages from the API
 
 **Render modes.** `/`, `/work` and `/work/:slug` show projects, so they render per request
-(`RenderMode.Server`). `/about`, `/resume` and `/contact` are prerendered. `content/projects.ts` is gone;
+(`RenderMode.Server`). `/about`, `/resume`, `/community` and `/contact` are prerendered. `content/projects.ts` is gone;
 `PROJECT_KIND_LABELS` moved to `shared/project-kind-labels.ts`.
 
 **Shapes.** `GET /api/projects` returns `ProjectSummary[]`, a `Project` without `bodyMarkdown`,
@@ -408,8 +408,12 @@ and the exception filter logs only 5xx errors. `contact.api.spec.ts` checks all 
 **A message that cannot be decrypted** does not hide the others. It is answered with
 `isReadable: false` and its arrival time, and none of what was typed; the admin lists it as
 unreadable, and it can still be marked, archived and deleted. The API logs its id and the kind of
-failure (`DecryptionFailure`), nothing else. If the key was changed, restoring the old one makes
-the message readable again.
+failure (`DecryptionFailure`), nothing else.
+
+**If the key was changed**, sign-in answers 500 until the old key is back, because the admin's email
+address was encrypted with it. The health check stays green, and the form keeps accepting messages,
+now encrypted with the new key. Putting the old key back makes the earlier messages readable again
+and makes the ones sent in between unreadable, so do it early.
 
 **No response under `/api/admin` may be stored.** `configureApp` puts `Cache-Control: no-store` on
 all of them, refusals included, so a browser keeps no copy of a decrypted message on disk.

@@ -7,6 +7,7 @@ export function listSitemapPaths(projectSlugs: string[]): string[] {
     ...projectSlugs.map((slug) => `/work/${slug}`),
     '/about',
     '/resume',
+    '/community',
     '/contact',
   ];
 }

@@ -97,9 +97,9 @@ Planning, evidence, review and presentation come from
 skills. [ptah.config.json](ptah.config.json) says how they apply here.
 
 - **Install both halves once per machine**, at the tag `.claude/settings.json` pins:
-  `npm install -g github:gregunderwood/ptah#v0.8.0`, then, after trusting the folder in Claude
+  `npm install -g github:gregunderwood/ptah#v0.8.1`, then, after trusting the folder in Claude
   Code, `claude plugin install ptah@ptah --scope project`. Move the pin and this line together.
-- **ptah is private and never runs in CI**, so `ptah doctor` runs only in the local gate.
+- **ptah is installed per machine and never runs in CI**, so `ptah doctor` runs only in the local gate.
 - **What it can capture here**, and the app it starts to do so, is in
   [docs/Testing.md](docs/Testing.md#evidence-for-a-pr).
 

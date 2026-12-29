@@ -9,6 +9,7 @@ describe('sitemap', () => {
       '/work/nuwa',
       '/about',
       '/resume',
+      '/community',
       '/contact',
     ]);
   });

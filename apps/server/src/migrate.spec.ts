@@ -219,6 +219,7 @@ describe('migration commands', () => {
       revertThrough(migrations.SeedProjects1793340727145.name);
 
     async function revertThrough(migrationName: string): Promise<void> {
+      expect(await isApplied(migrationName)).toBe(true);
       while (await isApplied(migrationName)) {
         await runSuccessfully('migrate:revert');
       }

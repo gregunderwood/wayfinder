@@ -7,6 +7,7 @@ const PAGES = [
   { path: '/work/ptah', heading: /ptah/i },
   { path: '/about', heading: /a generalist, on purpose/i },
   { path: '/resume', heading: /greg underwood/i },
+  { path: '/community', heading: /kaslo makerspace/i },
   { path: '/contact', heading: /send me a message/i },
 ];
 
