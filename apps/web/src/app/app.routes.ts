@@ -44,6 +44,11 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'contact',
+    loadComponent: () =>
+      import('./features/contact/contact').then((module) => module.Contact),
+  },
+  {
     path: 'admin/login',
     loadComponent: () =>
       import('./features/admin/login').then((module) => module.AdminLogin),

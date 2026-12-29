@@ -19,7 +19,6 @@ import {
   Max,
   MaxLength,
   Min,
-  ValidateIf,
 } from 'class-validator';
 
 const LONGEST_SLUG = 100;
@@ -32,10 +31,6 @@ const LONGEST_URL = 2048;
 const HIGHEST_SORT_ORDER = 10_000;
 
 type PropertyRules = () => PropertyDecorator;
-
-// Unlike IsOptional, lets an absent field through but still rejects null.
-export const IsOmittable: PropertyRules = () =>
-  ValidateIf((_payload, value) => value !== undefined);
 
 export const IsSlug: PropertyRules = () =>
   applyDecorators(

@@ -38,6 +38,6 @@ import { AdminUserEntity, RefreshTokenEntity } from './models';
     AuthService,
     AdminGuard,
   ],
-  exports: [AccessTokens, AdminGuard],
+  exports: [AccessTokens, AdminGuard, DataCipher],
 })
 export class AuthModule {}

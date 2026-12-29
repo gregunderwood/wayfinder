@@ -8,7 +8,10 @@ const PAGES = [
   { path: '/about', heading: /a generalist, on purpose/i },
   { path: '/resume', heading: /greg underwood/i },
   { path: '/community', heading: /kaslo makerspace/i },
+  { path: '/contact', heading: /send me a message/i },
 ];
+
+const EMAIL_ADDRESS = /[\w.+-]+@[\w-]+\.[a-z]{2,}/i;
 
 describe('public pages', () => {
   for (const page of PAGES) {
@@ -18,6 +21,7 @@ describe('public pages', () => {
       cy.get('link[rel="canonical"]')
         .should('have.attr', 'href')
         .and('contain', 'underwoodstyles.ca');
+      cy.request(page.path).its('body').should('not.match', EMAIL_ADDRESS);
     });
   }
 
@@ -41,4 +45,54 @@ describe('public pages', () => {
     cy.visit('/no-such-page', { failOnStatusCode: false });
     cy.get('h1').should('contain', 'Page not found');
   });
+});
+
+describe('the contact form on a slow connection', () => {
+  const TYPED_EARLY = {
+    name: 'Ada Example',
+    email: 'ada@example.com',
+    message: 'Could you build a booking app for our hall?',
+  };
+
+  it('holds the button until Angular takes over, then sends what was typed before', () => {
+    let couldSendTooEarly: boolean | undefined;
+    cy.intercept('POST', '/api/contact-messages', { statusCode: 201 }).as(
+      'send',
+    );
+    cy.visit('/contact', {
+      onBeforeLoad: ({ document }) =>
+        beforeDeferredScriptsRun(document, () => {
+          couldSendTooEarly = !findSubmitButton(document).disabled;
+          typeWithoutAngular(document, TYPED_EARLY);
+        }),
+    });
+
+    cy.contains('button', 'Send message').should('be.enabled').click();
+
+    cy.wait('@send').its('request.body').should('deep.equal', TYPED_EARLY);
+    cy.then(() => expect(couldSendTooEarly).to.equal(false));
+  });
+
+  // Browsers turn "interactive" after parsing the page and before running its deferred scripts.
+  function beforeDeferredScriptsRun(page: Document, action: () => void): void {
+    page.addEventListener('readystatechange', () => {
+      if (page.readyState === 'interactive') {
+        action();
+      }
+    });
+  }
+
+  function findSubmitButton(page: Document): HTMLButtonElement {
+    return page.querySelector('button[type="submit"]') as HTMLButtonElement;
+  }
+
+  function typeWithoutAngular(
+    page: Document,
+    typed: Record<string, string>,
+  ): void {
+    for (const [field, value] of Object.entries(typed)) {
+      const input = page.querySelector(`#contact-${field}`) as HTMLInputElement;
+      input.value = value;
+    }
+  }
 });

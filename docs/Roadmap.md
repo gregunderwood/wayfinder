@@ -14,7 +14,7 @@ database-free, Phase 2 deploys it, and the CMS arrives underneath a site that is
 | 2     | **Live on AWS.** Account foundation, infrastructure as code, container, CI/CD, DNS + TLS                           | **Done** |
 | 3     | Postgres + TypeORM + migrate CLI; auth + admin shell; Projects end to end                                          | **Done** |
 | 4     | Blog: posts, tags, drafts/scheduling, markdown editor with preview, RSS                                            |          |
-| 5     | Testimonials (submission → moderation) + contact form + email (SES)                                                |          |
+| 5     | Testimonials (submission → moderation) + email (SES); the contact form is built                                    |          |
 | 6     | Media uploads to S3, OG image generation, Lighthouse + a11y budget, analytics                                      |          |
 | 7     | **Starter.** Extract a reusable "your site on your AWS" template: one config file, a setup script, example content |          |
 
@@ -72,7 +72,7 @@ itself, and rolling back is one command.
 - **S3 / CloudFront for assets.** Every asset today is in the build and served with a one-year
   cache. Uploads arrive in Phase 6 and go to S3 then.
 - **A database.** Phase 3.
-- **Email.** SES arrives with the contact form in Phase 5.
+- **Email.** SES arrives in Phase 5.
 
 ## Phase 3 — CMS
 

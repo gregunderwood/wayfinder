@@ -10,6 +10,7 @@ describe('sitemap', () => {
       '/about',
       '/resume',
       '/community',
+      '/contact',
     ]);
   });
 

@@ -4,6 +4,7 @@ import {
   effect,
   inject,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   COMMUNITY_MEETING,
   COMMUNITY_PAGE,
@@ -11,11 +12,12 @@ import {
 } from '../../content/community';
 import { watchWhetherMeetingHasEnded } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
-import { CONTACT_HREF } from '../../core/site.config';
+import { CONTACT_PATH } from '../../core/site.config';
 import { buildMeetingJsonLd } from '../../core/structured-data';
 
 @Component({
   selector: 'wf-community',
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-head wrap">
@@ -67,7 +69,7 @@ import { buildMeetingJsonLd } from '../../core/structured-data';
       <h2 id="invitation">{{ page.invitation.heading }}</h2>
       <p class="prose">{{ page.invitation.text }}</p>
       <div class="actions no-print">
-        <a class="btn btn-primary" [href]="contactHref">{{
+        <a class="btn btn-primary" [routerLink]="contactPath">{{
           page.invitation.action
         }}</a>
       </div>
@@ -112,7 +114,7 @@ import { buildMeetingJsonLd } from '../../core/structured-data';
 })
 export class Community {
   protected readonly page = COMMUNITY_PAGE;
-  protected readonly contactHref = CONTACT_HREF;
+  protected readonly contactPath = CONTACT_PATH;
   protected readonly meeting = COMMUNITY_MEETING;
   protected readonly meetingStart = MEETING_STARTS_AT;
   protected readonly isMeetingOver = watchWhetherMeetingHasEnded();

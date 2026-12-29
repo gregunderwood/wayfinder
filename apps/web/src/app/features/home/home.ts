@@ -10,7 +10,7 @@ import { COMMUNITY_POINTER } from '../../content/community';
 import { SERVICES } from '../../content/services';
 import { readWhetherMeetingHadEndedAtRender } from '../../core/community-meeting';
 import { SeoService } from '../../core/seo.service';
-import { CONTACT_HREF, PERSON } from '../../core/site.config';
+import { CONTACT_PATH, PERSON } from '../../core/site.config';
 import { buildHomePersonJsonLd } from '../../core/structured-data';
 import { Landscape } from '../../shared/landscape';
 import { ProjectCard } from '../../shared/project-card';
@@ -42,7 +42,7 @@ const HOME_DESCRIPTION =
         from the first idea to up and running.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
+        <a class="btn btn-primary" [routerLink]="contactPath">Get in touch</a>
       </div>
       <p class="pointer">
         {{ communityPointer.statement }}
@@ -88,7 +88,7 @@ const HOME_DESCRIPTION =
         words. No technical terms needed.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" [href]="contactHref">Get in touch</a>
+        <a class="btn btn-primary" [routerLink]="contactPath">Get in touch</a>
       </div>
     </section>
   `,
@@ -144,7 +144,7 @@ const HOME_DESCRIPTION =
   `,
 })
 export class Home {
-  protected readonly contactHref = CONTACT_HREF;
+  protected readonly contactPath = CONTACT_PATH;
   protected readonly place = HOME_PLACE;
   /** Bound from the route's resolver; empty when the API cannot be reached. */
   readonly featuredProjects = input<ProjectSummary[]>([]);

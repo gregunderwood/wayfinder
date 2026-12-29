@@ -28,6 +28,12 @@ import { SignOutButton } from './sign-out-button';
             ariaCurrentWhenActive="page"
             >Projects</a
           >
+          <a
+            routerLink="/admin/messages"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            >Messages</a
+          >
         </nav>
         <p class="signed-in">
           @if (session.admin(); as admin) {

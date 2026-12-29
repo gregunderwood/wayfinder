@@ -1,6 +1,7 @@
 import * as pg from 'pg';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 import { AdminUserEntity, RefreshTokenEntity } from './app/auth/models';
+import { ContactMessageEntity } from './app/contact/models';
 import { ProjectEntity } from './app/projects/models';
 import * as migrations from './migrations';
 
@@ -28,6 +29,7 @@ export const ENTITIES: NonNullable<PostgresConnectionOptions['entities']> = [
   AdminUserEntity,
   RefreshTokenEntity,
   ProjectEntity,
+  ContactMessageEntity,
 ];
 
 export function readDatabaseConfig(env: EnvLookup): DatabaseConfig {

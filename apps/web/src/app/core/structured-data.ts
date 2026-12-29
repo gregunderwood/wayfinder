@@ -1,7 +1,7 @@
 import type { Project } from '@wayfinder/domain';
 import { COMMUNITY_MEETING, MEETING_STARTS_AT } from '../content/community';
 import { SERVICES } from '../content/services';
-import { PERSON, SITE_URL, absoluteUrl } from './site.config';
+import { CONTACT_PATH, PERSON, SITE_URL, absoluteUrl } from './site.config';
 
 const PERSON_ID = `${SITE_URL}/#person`;
 
@@ -12,8 +12,8 @@ export function buildPersonJsonLd(): Record<string, unknown> {
     '@id': PERSON_ID,
     name: PERSON.name,
     jobTitle: PERSON.jobTitle,
-    email: `mailto:${PERSON.email}`,
     url: `${SITE_URL}/`,
+    contactPoint: { '@type': 'ContactPoint', url: absoluteUrl(CONTACT_PATH) },
     address: {
       '@type': 'PostalAddress',
       addressLocality: PERSON.locality,

@@ -1,7 +1,8 @@
 import { DOCUMENT, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { COMMUNITY_MEETING, COMMUNITY_PAGE } from '../../content/community';
-import { CONTACT_HREF } from '../../core/site.config';
+import { CONTACT_PATH } from '../../core/site.config';
 import { Community } from './community';
 
 const LONGEST_META_DESCRIPTION = 160;
@@ -21,7 +22,7 @@ describe('Community', () => {
   async function renderCommunity(): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [Community],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
     const fixture = TestBed.createComponent(Community);
     fixture.detectChanges();
@@ -79,11 +80,19 @@ describe('Community', () => {
     expect(readEventJsonLd()).toBe('');
   });
 
-  it('offers the same way to get in touch as the home page', async () => {
+  it('opens the contact form without reloading the site', async () => {
     const host = await renderCommunity();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockResolvedValue(true);
 
-    const action = host.querySelector('a.btn');
-    expect(action?.getAttribute('href')).toBe(CONTACT_HREF);
+    const action = host.querySelector<HTMLAnchorElement>('a.btn');
+    action?.click();
+
+    expect(action?.getAttribute('href')).toBe(CONTACT_PATH);
+    expect(navigate.mock.calls.map(([url]) => String(url))).toEqual([
+      CONTACT_PATH,
+    ]);
   });
 
   it('describes itself to search engines and link previews', async () => {

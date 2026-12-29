@@ -4,7 +4,8 @@
 
 Vitest, colocated `*.spec.ts`. Server tests run against real Postgres, with coverage
 **thresholds** on the server paths where a bug costs the most: `src/app/auth/**` (a hole in admin
-login), `src/app/projects/**` (a draft leaking to the public, or a lost edit) and
+login), `src/app/projects/**` (a draft leaking to the public, or a lost edit),
+`src/app/contact/**` (a sender's details leaking, or a lost message) and
 `src/app/posts/**` (lost or prematurely published writing), at 90% lines / 90% functions / 85%
 branches / 90% statements.
 Cypress covers route visibility end to end.
@@ -80,10 +81,24 @@ development database is never touched.
   rate-limit rules. The safety doc covers only creating the admin account and the secrets.
 - **Only the seeded projects are there**, and no admin account.
 - **Nothing routes `/api` on the site's port**, as Caddy does in production, so pages behind
-  sign-in cannot be captured yet.
+  sign-in are captured from stubbed answers instead (below).
 - **A red-green proof of a server spec needs Postgres and `DATABASE_PASSWORD` exported**, because
   the checkout it compares against has no `.env`.
 - **Walkthroughs are not set up.** They are Playwright tests, and the end-to-end suite is Cypress.
+
+### Signed-in pages, from stubbed answers
+
+The specs in `apps/web-e2e/src/stubbed/` stand in for the API with a signed-in admin and invented
+people, check the page and save a full-page screenshot at desktop and phone width. A plan item
+whose setup starts with `Stub:` is shot from them. They need only the built site, on any port:
+
+```bash
+npx nx build web && PORT=4000 node dist/apps/web/server/server.mjs
+npx cypress run --project apps/web-e2e --config-file cypress.stubbed.config.ts
+```
+
+The screenshots land in `dist/cypress/web-e2e/stubbed/screenshots/`. CI runs the same specs with
+the stack suite.
 
 ## Patterns to follow
 

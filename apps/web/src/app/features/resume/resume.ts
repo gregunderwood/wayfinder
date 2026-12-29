@@ -1,12 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { EDUCATION, EARLIER_ROLES, ROLES } from '../../content/experience';
 import { SKILLS, groupSkills } from '../../content/skills';
 import { SeoService } from '../../core/seo.service';
-import { AVAILABILITY, PERSON, SITE_URL } from '../../core/site.config';
+import {
+  AVAILABILITY,
+  CONTACT_PATH,
+  PERSON,
+  SITE_URL,
+} from '../../core/site.config';
 import { buildPersonJsonLd } from '../../core/structured-data';
 
 @Component({
   selector: 'wf-resume',
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="wrap resume">
@@ -19,7 +26,7 @@ import { buildPersonJsonLd } from '../../core/structured-data';
         </div>
         <p class="role">{{ person.jobTitle }}</p>
         <p class="contact">
-          <a [href]="'mailto:' + person.email">{{ person.email }}</a>
+          <a [routerLink]="contactPath">{{ siteHost }}{{ contactPath }}</a>
           <span aria-hidden="true">·</span>
           <span>{{ person.locality }}, {{ person.region }} · Remote</span>
           <span aria-hidden="true">·</span>
@@ -177,6 +184,7 @@ import { buildPersonJsonLd } from '../../core/structured-data';
   `,
 })
 export class Resume {
+  protected readonly contactPath = CONTACT_PATH;
   protected readonly person = PERSON;
   protected readonly availability = AVAILABILITY;
   protected readonly siteUrl = SITE_URL;

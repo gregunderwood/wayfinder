@@ -90,10 +90,17 @@ describe('App shell', () => {
 
   it('labels the primary navigation and links every top-level page', () => {
     const nav = render().querySelector('nav[aria-label="Primary"]');
-    const labels = Array.from(nav?.querySelectorAll('a') ?? []).map((link) =>
+    const links = Array.from(nav?.querySelectorAll('a') ?? []).map((link) => [
       link.textContent?.trim(),
-    );
-    expect(labels).toEqual(['Work', 'About', 'Résumé', 'Community', 'Contact']);
+      link.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      ['Work', '/work'],
+      ['About', '/about'],
+      ['Résumé', '/resume'],
+      ['Community', '/community'],
+      ['Contact', '/contact'],
+    ]);
   });
 
   it('never prints a street address or phone number', () => {

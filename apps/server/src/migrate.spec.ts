@@ -121,7 +121,7 @@ describe('migration commands', () => {
       expect(await readProjects(untouchedSlugs)).toEqual(
         beforeRefresh.filter(({ slug }) => untouchedSlugs.includes(slug)),
       );
-      await runSuccessfully('migrate:revert');
+      await revertProjectRefresh();
       expect(await readProjects()).toEqual(beforeRefresh);
     });
 
@@ -136,7 +136,7 @@ describe('migration commands', () => {
       );
       const editedGateway = await readProjects(['gateway']);
 
-      await runSuccessfully('migrate:revert');
+      await revertProjectRefresh();
 
       expect(await readProjects()).toEqual([
         ...editedGateway,
@@ -154,7 +154,7 @@ describe('migration commands', () => {
       const restored = await readProjects();
 
       await runSuccessfully('migrate:run');
-      await runSuccessfully('migrate:revert');
+      await revertProjectRefresh();
 
       expect(await readProjects()).toEqual(restored);
     });
@@ -185,7 +185,7 @@ describe('migration commands', () => {
       expect(refusals.map(({ reason }) => String(reason))).toEqual([
         expect.stringContaining('already applied by another run'),
       ]);
-      await runSuccessfully('migrate:revert');
+      await revertProjectRefresh();
       expect(await readProjects()).toEqual(beforeRefresh);
     });
 
@@ -214,9 +214,24 @@ describe('migration commands', () => {
     }
 
     const revertProjectRefresh = (): Promise<void> =>
-      runSuccessfully('migrate:revert');
+      revertThrough(migrations.RefreshProjects1798488699579.name);
     const revertProjectSeed = (): Promise<void> =>
-      runSuccessfully('migrate:revert');
+      revertThrough(migrations.SeedProjects1793340727145.name);
+
+    async function revertThrough(migrationName: string): Promise<void> {
+      expect(await isApplied(migrationName)).toBe(true);
+      while (await isApplied(migrationName)) {
+        await runSuccessfully('migrate:revert');
+      }
+    }
+
+    async function isApplied(migrationName: string): Promise<boolean> {
+      const applied: unknown[] = await database.dataSource.query(
+        'SELECT name FROM migrations WHERE name = $1',
+        [migrationName],
+      );
+      return applied.length > 0;
+    }
 
     async function applySeedOnly(): Promise<void> {
       const seed = new migrations.SeedProjects1793340727145();
@@ -261,6 +276,25 @@ describe('migration commands', () => {
         [slug],
       );
     }
+  });
+
+  it('gives everything a contact message’s sender types an encrypted column', async () => {
+    const columns: { name: string; type: string }[] =
+      await database.dataSource.query(
+        "SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_name = 'contact_messages' ORDER BY ordinal_position",
+      );
+
+    expect(columns).toEqual([
+      { name: 'id', type: 'uuid' },
+      { name: 'encrypted_name', type: 'text' },
+      { name: 'encrypted_email', type: 'text' },
+      { name: 'encrypted_phone', type: 'text' },
+      { name: 'encrypted_message', type: 'text' },
+      { name: 'is_read', type: 'boolean' },
+      { name: 'is_archived', type: 'boolean' },
+      { name: 'created_at', type: 'timestamp with time zone' },
+      { name: 'updated_at', type: 'timestamp with time zone' },
+    ]);
   });
 
   it('reverts every migration and applies them all again', async () => {

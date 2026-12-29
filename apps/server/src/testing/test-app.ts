@@ -20,6 +20,7 @@ export interface ApiResponse {
   status: number;
   body: unknown;
   setCookies: string[];
+  cacheControl: string | null;
 }
 
 export interface TestApp {
@@ -81,6 +82,7 @@ export function useTestApp(database: TestDatabase): TestApp {
       status: response.status,
       body: text ? JSON.parse(text) : null,
       setCookies: response.headers.getSetCookie(),
+      cacheControl: response.headers.get('cache-control'),
     };
   }
 

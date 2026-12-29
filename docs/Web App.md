@@ -19,8 +19,8 @@ and, under `/admin`, the CMS.
 core/      site.config.ts (identity + SITE_URL), seo.service.ts, structured-data.ts, sitemap.ts, markdown.ts,
            api.service.ts + api-error.interceptor.ts (the API seam), auth/ (admin session and guard)
 content/   hardcoded services, skills, résumé and community page — typed against @wayfinder/domain where the CMS will serve them
-features/  home, about, work (list + detail), resume, community, not-found; admin/ (login, shell, projects), lazy-loaded
-shared/    project-card, skill-matrix, brand-mark + landscape (the card's artwork as SVG)
+features/  home, about, work (list + detail), resume, community, contact, not-found; admin/ (login, shell, projects, messages), lazy-loaded
+shared/    project-card, skill-matrix, brand-mark + landscape (the card's artwork as SVG), form.scss (fields and errors)
 ```
 
 Zoneless (`provideZonelessChangeDetection`), every component `OnPush`, every route lazy-loaded.
@@ -58,8 +58,7 @@ links to sign-in. Both are client-only, so prerendered HTML is the same for ever
 ### Rendering
 
 `app.routes.server.ts` sets each route's mode. `/`, `/work` and `/work/:slug` show projects, so
-they render per request from the API; `/about`, `/resume` and `/community` are prerendered at build
-time. Route
+they render per request from the API; `/about`, `/resume`, `/community` and `/contact` are prerendered at build time. Route
 resolvers load the data as a `PageData` and set the status through `RESPONSE_INIT`: an unknown
 project slug answers a real **404**, and the API unreachable a **503** with `Retry-After`. During
 SSR, `InternalApiBackend` sends `/api` calls straight to the API container, and the transfer cache
@@ -83,6 +82,11 @@ absolute URL derives from a single `APP_URL` (production: `https://underwoodstyl
 nothing else hardcodes the host.
 
 ## Patterns to follow
+
+### ❌ Don't publish an email address
+
+People write through `/contact`; link to `CONTACT_PATH`. `no-email-address.spec.ts` fails on an
+address in the site's source, and the end-to-end suite on one in a rendered page.
 
 ### ✅ Errors are handled in exactly one interceptor
 

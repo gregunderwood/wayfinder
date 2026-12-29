@@ -8,6 +8,7 @@ export function listSitemapPaths(projectSlugs: string[]): string[] {
     '/about',
     '/resume',
     '/community',
+    '/contact',
   ];
 }
 
