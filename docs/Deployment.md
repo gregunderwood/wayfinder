@@ -3,11 +3,23 @@
 How underwoodstyles.ca runs, ships and recovers. The design rationale is in
 [Roadmap.md § Phase 2](Roadmap.md#phase-2--live-on-aws); this page is the operating manual.
 
+The stacks, the host scripts and the deploy workflow come from
+[nuwa](https://github.com/gregunderwood/nuwa), the blueprint Greg's apps share. This repository
+holds only what is wayfinder's own:
+
+| Here                                                              | What it decides                                                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [`infra/lib/config.ts`](../infra/lib/config.ts)                   | The domain, account, instance, secrets and budget the stacks are built with         |
+| [`deploy/nuwa.env`](../deploy/nuwa.env)                           | The images, secrets, backup bucket and migration commands the host scripts run with |
+| [`deploy/smoke-check.sh`](../deploy/smoke-check.sh)               | What must answer from outside before a deploy counts as good                        |
+| [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) | When a deploy runs, and which nuwa version's workflow it calls                      |
+| `docker-compose.yml`, `docker-compose.production.yml`, `caddy/`   | The containers and the web server                                                   |
+
 ## Shape
 
 ```
 push to main ─► CI (lint, test, build, container smoke test, cdk-nag synth)
-                 └─ passes ─► Deploy workflow (production environment)
+                 └─ passes ─► Deploy ─► nuwa's workflow (production environment)
                                ├─ GitHub OIDC ─► IAM role wayfinder-github-deploy
                                ├─ build arm64 images ─► ECR wayfinder/web:<sha>, wayfinder/api:<sha>
                                └─ SSM Run Command ─► EC2 host /opt/wayfinder
@@ -17,7 +29,7 @@ EBS data volume ─► /var/lib/wayfinder (Postgres data, Caddy certificates)
 nightly pg_dump ─► S3 wayfinder-backups-742188596859
 ```
 
-| Stack (`infra/`)      | Region       | Holds                                                                                                                                                     | Replaceable?                                                   |
+| Stack                 | Region       | Holds                                                                                                                                                     | Replaceable?                                                   |
 | --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `WayfinderFoundation` | ca-central-1 | Route 53 zone + records, Elastic IP, both ECR repos, the data volume, the backup bucket, GitHub OIDC provider + deploy role, `wayfinder-alerts` SNS topic | No: termination-protected; IP, ECR, volume and bucket retained |
 | `WayfinderHost`       | ca-central-1 | VPC, security group (80/443 only), the t4g.small instance and its role, status-check alarms                                                               | Yes: a new host re-attaches the data volume, then redeploy     |
@@ -27,14 +39,18 @@ The uptime stack sits in us-east-1 because Route 53 publishes health check metri
 
 ## Deploying the site
 
+Only a push to this repository deploys, or a run started by hand. CI fails if a job in `deploy.yml`
+loses that condition (`.github/scripts/check-deploy-condition.mjs`).
+
 Merge to `main`. CI runs; if it passes, the **Deploy** workflow builds the web and API images
 (each skipped if that SHA already exists in ECR, since tags are immutable). It ships them with
-the compose files, `caddy/Caddyfile` and the host scripts from the same commit. The host reads
+the compose files and `caddy/Caddyfile` from the same commit, and the host scripts from the nuwa
+version that commit's `package.json` pins. On the host, `host/activate-release.sh` reads
 the secrets from SSM into a root-only `.env`, installs the backup timer, pulls the images and runs
 `host/release.sh`, then `caddy reload`. A reload validates the new Caddyfile and
 keeps serving the old config if it is invalid, which fails the deploy without dropping the site.
 Caddy mounts the `caddy/` directory rather than the file, because a single-file bind mount stays
-pinned to the copy a deploy replaces. The workflow then checks `/`, `/work`, `/sitemap.xml`, a 404, the
+pinned to the copy a deploy replaces. `deploy/smoke-check.sh` then checks `/`, `/work`, `/sitemap.xml`, a 404, the
 HTTP→HTTPS redirect, `X-Robots-Tag` on `/admin`, and `/api/health` (`databaseReachable: true`)
 from outside, over the real certificate.
 
@@ -56,7 +72,7 @@ mounted, so Postgres can never quietly write to the root disk. `release.sh` then
 This works because migrations expand before they contract
 ([Code Quality](Code%20Quality.md#-expand-then-contract)): the previous images can always run on
 the schema the new release left. CI runs both failure paths against the compose stack on every PR,
-with a deliberately broken API image.
+with nuwa's `release.sh` and a deliberately broken API image, and runs the smoke check there too.
 
 ## Rolling back
 
@@ -67,7 +83,29 @@ image is already in ECR, so nothing is rebuilt. The last 20 images are kept. Fro
 gh workflow run Deploy -f sha=<full commit sha>
 ```
 
-That puts the old images back but leaves the schema as it is, which expand-then-contract makes
+### Going back to before nuwa
+
+The Deploy workflow cannot release a commit from before nuwa was adopted, one with no
+`deploy/nuwa.env` in it. The run stops at _Read the nuwa config_, before it signs in to AWS, and
+the site is untouched. The scripts already on the host can release those images, which are still in
+ECR, so do it from [a shell there](#getting-a-shell):
+
+```bash
+sudo -i && cd /opt/wayfinder
+host/activate-release.sh <full commit sha> 742188596859.dkr.ecr.ca-central-1.amazonaws.com
+```
+
+It is the command a deploy runs, so it backs up, waits for health and rolls back on failure in the
+same way. It keeps today's compose files and Caddyfile, so an image from long before nuwa may
+never become healthy under them. Nothing runs the smoke check afterwards, so look at the site.
+
+`host/activate-release.sh` is on the host only once a nuwa deploy has unpacked there. If the first
+one stops before that, the previous release is still serving; to change it, revert the nuwa commit
+on `main`, which deploys with the old scripts.
+
+### What a rollback leaves alone
+
+A rollback puts the old images back but leaves the schema as it is, which expand-then-contract makes
 safe. To undo a migration as well, revert it from a shell on the host **before** redeploying,
 while the newer image (the only one that knows its `down`) is still running:
 `docker compose run --rm api node main.js migrate:revert`, once per migration. For a data change
@@ -92,6 +130,24 @@ npx cdk deploy WayfinderHost                          # or WayfinderFoundation /
 - **The AMI is pinned** in `cdk.context.json`. To move to a newer Amazon Linux, delete that
   entry, synth and deploy (this also replaces the instance).
 - **Construct IDs are resource identities.** Renaming one replaces the resource; always diff.
+  `infra/lib/stacks.spec.ts` lists what production runs on: the stack names, and the ID and the
+  replacement-forcing settings of the zone, IP, volume, bucket, image repositories, alert topics,
+  network and host. It fails when one changes, so a deliberate replacement edits it in the same PR.
+
+### Moving to a new nuwa version
+
+nuwa is pinned in two places, and both change in the same PR: the `nuwa` entry in `package.json`,
+which the stacks and host scripts come from, and the `uses:` line in
+`.github/workflows/deploy.yml`, pinned by commit because that job holds AWS credentials and a tag can
+move. CI fails if they name different versions (`.github/scripts/check-nuwa-pins.sh`). Dependabot is
+told to leave nuwa alone, because it would move only the second.
+
+1. Read the [release notes](https://github.com/gregunderwood/nuwa/releases), change the version in
+   `package.json` and run `npm install`. Then put the commit that `package-lock.json` now names for
+   nuwa on the `uses:` line, with the version in the comment after it.
+2. Run `.github/scripts/compare-infra-with-main.sh`, which synthesizes the stacks at the merge
+   base and on the branch and prints every difference. It needs no AWS access.
+3. Run `npx cdk diff` in `infra/`, and expect only what the release notes announce.
 
 ## Getting a shell
 

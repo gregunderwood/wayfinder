@@ -1,43 +1,238 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import type { NuwaStacks } from 'nuwa';
+import pinnedLookups from '../cdk.context.json';
+import cdkSettings from '../cdk.json';
 import { CONFIG } from './config';
-import { FoundationStack } from './foundation-stack';
-import { HostStack } from './host-stack';
-import { UptimeStack } from './uptime-stack';
+import { createWayfinderStacks } from './wayfinder-stacks';
 
-interface SynthesizedTemplates {
-  foundation: Template;
-  host: Template;
-  uptime: Template;
+interface DeployedResource {
+  type: string;
+  logicalId: string;
+  // Settings that make CloudFormation replace the resource; undefined where production leaves one unset.
+  replacedWhenChanged: Record<string, unknown>;
 }
 
-function synthesizeTemplates(): SynthesizedTemplates {
-  const app = new App();
-  const homeEnvironment = { account: CONFIG.account, region: CONFIG.region };
-  const foundationStack = new FoundationStack(app, 'Foundation', {
-    env: homeEnvironment,
-  });
-  const hostStack = new HostStack(app, 'Host', {
-    env: homeEnvironment,
-    webRepository: foundationStack.webRepository,
-    apiRepository: foundationStack.apiRepository,
-    elasticIpAllocationId: foundationStack.elasticIpAllocationId,
-    alerts: foundationStack.alerts,
-    dataVolume: foundationStack.dataVolume,
-  });
-  const uptimeStack = new UptimeStack(app, 'Uptime', {
-    env: { account: CONFIG.account, region: CONFIG.uptimeRegion },
-  });
+// Written out rather than read from CONFIG, so a changed setting fails here before it reaches production.
+const DEPLOYED_FOUNDATION: DeployedResource[] = [
+  {
+    type: 'AWS::Route53::HostedZone',
+    logicalId: 'ZoneA5DE4B68',
+    replacedWhenChanged: {
+      Name: 'underwoodstyles.ca.',
+      DelegationSetId: undefined,
+    },
+  },
+  {
+    type: 'AWS::EC2::EIP',
+    logicalId: 'WebIp',
+    replacedWhenChanged: {
+      Address: undefined,
+      IpamPoolId: undefined,
+      NetworkBorderGroup: undefined,
+      TransferAddress: undefined,
+    },
+  },
+  {
+    type: 'AWS::EC2::Volume',
+    logicalId: 'DataVolume175940C2',
+    replacedWhenChanged: {
+      AvailabilityZone: 'ca-central-1a',
+      AvailabilityZoneId: undefined,
+      Encrypted: true,
+      KmsKeyId: undefined,
+      SnapshotId: undefined,
+    },
+  },
+  {
+    type: 'AWS::S3::Bucket',
+    logicalId: 'BackupBucket26B8E51C',
+    replacedWhenChanged: {
+      BucketName: 'wayfinder-backups-742188596859',
+      BucketNamePrefix: undefined,
+      BucketNamespace: undefined,
+    },
+  },
+  {
+    type: 'AWS::ECR::Repository',
+    logicalId: 'WebRepository0EB245C6',
+    replacedWhenChanged: {
+      RepositoryName: 'wayfinder/web',
+      EncryptionConfiguration: undefined,
+    },
+  },
+  {
+    type: 'AWS::ECR::Repository',
+    logicalId: 'ApiRepositoryB8378B43',
+    replacedWhenChanged: {
+      RepositoryName: 'wayfinder/api',
+      EncryptionConfiguration: undefined,
+    },
+  },
+  {
+    type: 'AWS::IAM::OIDCProvider',
+    logicalId: 'GitHubOidcA2A496A3',
+    replacedWhenChanged: { Url: 'https://token.actions.githubusercontent.com' },
+  },
+  describeAlertsTopic('wayfinder-alerts'),
+];
+
+const DEPLOYED_HOST: DeployedResource[] = [
+  {
+    type: 'AWS::EC2::VPC',
+    logicalId: 'Vpc8378EB38',
+    replacedWhenChanged: {
+      CidrBlock: '10.40.0.0/24',
+      InstanceTenancy: 'default',
+      Ipv4IpamPoolId: undefined,
+      Ipv4NetmaskLength: undefined,
+      VpcEncryptionControl: undefined,
+    },
+  },
+  {
+    type: 'AWS::EC2::Subnet',
+    logicalId: 'VpcpublicSubnet1Subnet2BB74ED7',
+    replacedWhenChanged: {
+      AvailabilityZone: 'ca-central-1a',
+      AvailabilityZoneId: undefined,
+      CidrBlock: '10.40.0.0/26',
+      Ipv4IpamPoolId: undefined,
+      Ipv4NetmaskLength: undefined,
+      Ipv6IpamPoolId: undefined,
+      Ipv6Native: undefined,
+      Ipv6NetmaskLength: undefined,
+      OutpostArn: undefined,
+      VpcId: { Ref: 'Vpc8378EB38' },
+    },
+  },
+  {
+    // Any change makes a new template version, and a new version replaces the instance.
+    type: 'AWS::EC2::LaunchTemplate',
+    logicalId: 'WebLaunchTemplate8B4FCA1B',
+    replacedWhenChanged: {
+      LaunchTemplateName: 'WayfinderHostWebLaunchTemplateD0E6F5C8',
+      LaunchTemplateData: { MetadataOptions: { HttpTokens: 'required' } },
+    },
+  },
+  {
+    // The ID ends in a hash of the user data, so a changed boot script fails here too.
+    type: 'AWS::EC2::Instance',
+    logicalId: 'Web3C8945DB1a6a90626a3b9442',
+    replacedWhenChanged: {
+      AvailabilityZone: 'ca-central-1a',
+      AvailabilityZoneId: undefined,
+      BlockDeviceMappings: [
+        {
+          DeviceName: '/dev/xvda',
+          Ebs: { Encrypted: true, VolumeSize: 20, VolumeType: 'gp3' },
+        },
+      ],
+      CpuOptions: undefined,
+      EnclaveOptions: undefined,
+      HibernationOptions: undefined,
+      HostId: undefined,
+      HostResourceGroupArn: undefined,
+      ImageId: 'ami-03ab98d4df659a7bd',
+      Ipv6AddressCount: undefined,
+      Ipv6Addresses: undefined,
+      KeyName: undefined,
+      LaunchTemplate: {
+        LaunchTemplateName: 'WayfinderHostWebLaunchTemplateD0E6F5C8',
+        Version: {
+          'Fn::GetAtt': ['WebLaunchTemplate8B4FCA1B', 'LatestVersionNumber'],
+        },
+      },
+      LicenseSpecifications: undefined,
+      NetworkInterfaces: undefined,
+      PlacementGroupName: undefined,
+      PrivateIpAddress: undefined,
+      SecurityGroups: undefined,
+      SubnetId: { Ref: 'VpcpublicSubnet1Subnet2BB74ED7' },
+      Tenancy: undefined,
+    },
+  },
+];
+
+const DEPLOYED_UPTIME = [describeAlertsTopic('wayfinder-uptime-alerts')];
+
+// The email subscriptions are added from the CLI, so a replaced topic would lose them.
+function describeAlertsTopic(topicName: string): DeployedResource {
   return {
-    foundation: Template.fromStack(foundationStack),
-    host: Template.fromStack(hostStack),
-    uptime: Template.fromStack(uptimeStack),
+    type: 'AWS::SNS::Topic',
+    logicalId: 'Alerts91F83244',
+    replacedWhenChanged: { TopicName: topicName, FifoTopic: undefined },
   };
 }
 
-const { foundation, host, uptime } = synthesizeTemplates();
+function createStacksAsDeployed(): NuwaStacks {
+  // The feature flags and pinned AMI a deploy uses, so the resource IDs here are production's.
+  const app = new App({
+    context: { ...cdkSettings.context, ...pinnedLookups },
+  });
+  return createWayfinderStacks(app);
+}
 
-describe('FoundationStack', () => {
+function expectNoReplacement(
+  template: Template,
+  deployedResources: DeployedResource[],
+  { type, logicalId, replacedWhenChanged }: DeployedResource,
+): void {
+  const synthesizedResources = template.findResources(type);
+  const deployedLogicalIds = deployedResources
+    .filter((deployedResource) => deployedResource.type === type)
+    .map((deployedResource) => deployedResource.logicalId);
+  expect(Object.keys(synthesizedResources)).toEqual(deployedLogicalIds);
+
+  const { Properties: synthesizedSettings } = synthesizedResources[logicalId];
+  const synthesizedReplacingSettings = Object.fromEntries(
+    Object.keys(replacedWhenChanged).map((settingName) => [
+      settingName,
+      synthesizedSettings[settingName],
+    ]),
+  );
+  expect(synthesizedReplacingSettings).toEqual(replacedWhenChanged);
+}
+
+const stacks = createStacksAsDeployed();
+const foundation = Template.fromStack(stacks.foundation);
+const host = Template.fromStack(stacks.host);
+const uptime = Template.fromStack(stacks.uptime);
+
+describe('what a deploy must never replace by accident', () => {
+  it('keeps each stack under its deployed name, account and region', () => {
+    const stackIdentities = Object.values(stacks).map(
+      ({ stackName, account, region }) => `${stackName} ${account} ${region}`,
+    );
+    expect(stackIdentities).toEqual([
+      'WayfinderFoundation 742188596859 ca-central-1',
+      'WayfinderHost 742188596859 ca-central-1',
+      'WayfinderUptime 742188596859 us-east-1',
+    ]);
+  });
+
+  it.each(DEPLOYED_FOUNDATION)(
+    'does not replace $type $logicalId',
+    (deployedResource) => {
+      expectNoReplacement(foundation, DEPLOYED_FOUNDATION, deployedResource);
+    },
+  );
+
+  it.each(DEPLOYED_HOST)(
+    'does not replace $type $logicalId',
+    (deployedResource) => {
+      expectNoReplacement(host, DEPLOYED_HOST, deployedResource);
+    },
+  );
+
+  it.each(DEPLOYED_UPTIME)(
+    'does not replace $type $logicalId in the uptime stack',
+    (deployedResource) => {
+      expectNoReplacement(uptime, DEPLOYED_UPTIME, deployedResource);
+    },
+  );
+});
+
+describe('the foundation stack', () => {
   it('lets only the production environment of this repo assume the deploy role', () => {
     foundation.hasResourceProperties('AWS::IAM::Role', {
       RoleName: 'wayfinder-github-deploy',
@@ -78,7 +273,7 @@ describe('FoundationStack', () => {
     foundation.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
         Statement: Match.arrayWith([
-          Match.objectLike({ Action: 'ecr:DescribeImages' }),
+          Match.objectLike({ Action: Match.arrayWith(['ecr:DescribeImages']) }),
         ]),
       },
     });
@@ -168,7 +363,7 @@ describe('FoundationStack', () => {
   });
 });
 
-describe('HostStack', () => {
+describe('the host stack', () => {
   it('opens only the web ports, and no SSH', () => {
     const securityGroups = host.findResources('AWS::EC2::SecurityGroup');
     const ingressRules = Object.values(securityGroups).flatMap(
@@ -241,7 +436,7 @@ describe('HostStack', () => {
   });
 });
 
-describe('UptimeStack', () => {
+describe('the uptime stack', () => {
   it('checks the public HTTPS site and alarms when it is down', () => {
     uptime.hasResourceProperties('AWS::Route53::HealthCheck', {
       HealthCheckConfig: Match.objectLike({

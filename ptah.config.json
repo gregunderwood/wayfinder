@@ -51,7 +51,7 @@
     {
       "area": "releases, containers and infrastructure",
       "paths": [
-        "deploy/host/",
+        "deploy/",
         "infra/",
         "caddy/",
         "docker-compose.yml",
@@ -64,7 +64,7 @@
   "safety": {
     "doc": "docs/Deployment.md",
     "triggers": [
-      "deploy/host/",
+      "deploy/",
       "infra/",
       "caddy/",
       "docker-compose.yml",
@@ -72,7 +72,6 @@
       "Dockerfile.server",
       "Dockerfile.web",
       ".github/workflows/deploy.yml",
-      ".github/scripts/deploy-to-host.sh",
       "apps/server/src/migrations/",
       "apps/server/src/migrate.ts",
       "apps/server/src/database.ts",
