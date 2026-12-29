@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { PROJECT_TAGLINE_MAX_LENGTH } from '@wayfinder/domain';
+import type { MigrationInterface } from 'typeorm';
 import { inject } from 'vitest';
 import { AdminUserEntity } from './app/auth/models';
 import { DataCipher } from './app/common/data-cipher';
@@ -17,6 +18,7 @@ import {
 } from './testing/test-secrets';
 
 const LOCK_WAIT_TIMEOUT_MS = 4_000;
+const COPY_TABLE = 'projects_before_refresh';
 
 describe('migration commands', () => {
   const database = useTestDatabase();
@@ -31,6 +33,13 @@ describe('migration commands', () => {
       DATABASE_NAME: String(database.dataSource.options.database),
       DATA_ENCRYPTION_KEY: TEST_DATA_ENCRYPTION_KEY.toString('hex'),
     }[name];
+  }
+
+  async function tableNames(): Promise<string[]> {
+    const tables: { tablename: string }[] = await database.dataSource.query(
+      "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations' ORDER BY tablename",
+    );
+    return tables.map(({ tablename }) => tablename);
   }
 
   beforeEach(() => {
@@ -187,7 +196,7 @@ describe('migration commands', () => {
       await writeProject('written-by-hand');
       const beforeRefresh = await readProjects();
 
-      await runSuccessfully('migrate:run');
+      await applyRefreshOnly();
 
       const untouchedSlugs = ['gateway', 'written-by-hand'];
       expect(await readProjects(untouchedSlugs)).toEqual(
@@ -199,7 +208,7 @@ describe('migration commands', () => {
 
     it('reverts to the text before it, even over later admin changes, but never over Gateway', async () => {
       const beforeRefresh = await readProjects();
-      await runSuccessfully('migrate:run');
+      await applyRefreshOnly();
       await editInTheAdmin('gateway', { tagline: 'Edited after.' });
       await editInTheAdmin('wayfinder', { tagline: 'Edited after.' });
       await editInTheAdmin('lvcc', { slug: 'community-centre' });
@@ -220,19 +229,18 @@ describe('migration commands', () => {
       await database.dataSource.query(
         'CREATE TABLE backed_up_projects AS SELECT * FROM projects',
       );
-      await runSuccessfully('migrate:run');
+      await applyRefreshOnly();
       await restoreBackedUpProjects();
       await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
       const restored = await readProjects();
 
-      await runSuccessfully('migrate:run');
+      await applyRefreshOnly();
       await revertProjectRefresh();
 
       expect(await readProjects()).toEqual(restored);
     });
 
-    it('lets one of two waiting runs apply it, and keeps the only copy of the earlier rows', async () => {
-      const beforeRefresh = await readProjects();
+    it('lets only one of two waiting runs apply it', async () => {
       const lockHolder = database.dataSource.createQueryRunner();
       await lockHolder.startTransaction();
       await lockHolder.query('LOCK TABLE projects IN SHARE ROW EXCLUSIVE MODE');
@@ -257,8 +265,41 @@ describe('migration commands', () => {
       expect(refusals.map(({ reason }) => String(reason))).toEqual([
         expect.stringContaining('already applied by another run'),
       ]);
+      expect(
+        await isApplied(migrations.RefreshProjects1798488699579.name),
+      ).toBe(true);
+    });
+
+    it('drops the copy of the earlier rows and nothing else, leaving every project as it was', async () => {
+      await runSuccessfully('migrate:run');
+      await revertDropOfCopy();
+      await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
+      await writeProject('written-by-hand');
+      const projectsBefore = await readProjects();
+      const tablesBefore = await tableNames();
+      expect(tablesBefore).toContain(COPY_TABLE);
+
+      await runSuccessfully('migrate:run');
+
+      expect(await readProjects()).toEqual(projectsBefore);
+      expect(await tableNames()).toEqual(
+        tablesBefore.filter((tableName) => tableName !== COPY_TABLE),
+      );
+    });
+
+    it('leaves every project as it is when the drop, and then the refresh, is reverted', async () => {
+      await runSuccessfully('migrate:run');
+      await editInTheAdmin('gateway', { tagline: 'Edited after.' });
+      await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
+      await editInTheAdmin('lvcc', { slug: 'community-centre' });
+      await writeProject('written-by-hand');
+      const projectsBefore = await readProjects();
+
+      await revertDropOfCopy();
+      expect(await readProjects()).toEqual(projectsBefore);
       await revertProjectRefresh();
-      expect(await readProjects()).toEqual(beforeRefresh);
+      expect(await readProjects()).toEqual(projectsBefore);
+      expect(await tableNames()).not.toContain(COPY_TABLE);
     });
 
     async function countRunsWaitingForALock(): Promise<number> {
@@ -285,6 +326,8 @@ describe('migration commands', () => {
       );
     }
 
+    const revertDropOfCopy = (): Promise<void> =>
+      revertThrough(migrations.DropProjectsBeforeRefresh1798509900000.name);
     const revertProjectRefresh = (): Promise<void> =>
       revertThrough(migrations.RefreshProjects1798488699579.name);
     const revertProjectSeed = (): Promise<void> =>
@@ -305,15 +348,24 @@ describe('migration commands', () => {
       return applied.length > 0;
     }
 
-    async function applySeedOnly(): Promise<void> {
-      const seed = new migrations.SeedProjects1793340727145();
+    const applySeedOnly = (): Promise<void> =>
+      applyOnly(new migrations.SeedProjects1793340727145(), 1793340727145);
+    const applyRefreshOnly = (): Promise<void> =>
+      applyOnly(new migrations.RefreshProjects1798488699579(), 1798488699579);
+
+    async function applyOnly(
+      migration: MigrationInterface & { name: string },
+      timestamp: number,
+    ): Promise<void> {
       const queryRunner = database.dataSource.createQueryRunner();
       try {
-        await seed.up(queryRunner);
+        await queryRunner.startTransaction();
+        await migration.up(queryRunner);
         await queryRunner.query(
           'INSERT INTO migrations (timestamp, name) VALUES ($1, $2)',
-          [1793340727145, seed.name],
+          [timestamp, migration.name],
         );
+        await queryRunner.commitTransaction();
       } finally {
         await queryRunner.release();
       }
@@ -371,12 +423,6 @@ describe('migration commands', () => {
   });
 
   it('reverts every migration and applies them all again', async () => {
-    const tableNames = async (): Promise<string[]> =>
-      (
-        await database.dataSource.query<{ tablename: string }[]>(
-          "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations' ORDER BY tablename",
-        )
-      ).map(({ tablename }) => tablename);
     const tablesWhenMigrated = await tableNames();
 
     const migrationCount = Object.values(migrations).length;

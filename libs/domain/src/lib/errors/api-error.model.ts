@@ -14,6 +14,7 @@ export enum ApiErrorCode {
   /** A published project's slug is a public URL; it changes only after unpublishing. */
   SlugLocked = 'SLUG_LOCKED',
   RateLimited = 'RATE_LIMITED',
+  PayloadTooLarge = 'PAYLOAD_TOO_LARGE',
   UnsupportedMedia = 'UNSUPPORTED_MEDIA',
 }
 

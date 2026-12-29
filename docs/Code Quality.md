@@ -102,6 +102,12 @@ throw new ConflictException({
 
 It becomes a 500 with no `code`, and the web interceptor has nothing to branch on.
 
+#### ✅ A refusal from Express middleware keeps its status
+
+The body parser throws its own errors, not Nest's. `ApiExceptionFilter` answers the ones marked for
+the client with their status and code, so a body over 100 KB is a 413 `PayloadTooLarge` and is not
+logged. Any other foreign error stays a logged 500.
+
 ### Pure logic
 
 #### ✅ Decisions take time as a parameter
