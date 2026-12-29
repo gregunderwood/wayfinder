@@ -35,6 +35,7 @@ main() {
   it_removes_the_timer_after_a_rollback
   it_installs_the_timer_again_with_the_next_deploy
   it_keeps_a_release_whose_timer_cannot_be_installed
+  it_keeps_a_working_timer_when_the_disk_is_full
   it_fails_a_release_whose_caddy_cannot_reload
   echo "The contact notice timer follows the release."
 }
@@ -137,10 +138,39 @@ it_installs_the_timer_again_with_the_next_deploy() {
 
 it_keeps_a_release_whose_timer_cannot_be_installed() {
   rm -f "$FAKE_PRUNED"
-  FAKE_SYSTEMD_REFUSES=contact-notice deploy with-notices-again || { cat "$host/deploy.log"; fail 'the live release was reported as failed'; }
-  grep -q '^::warning::Email notices are not installed' "$host/deploy.log" || { cat "$host/deploy.log"; fail 'the deploy did not warn'; }
+  expect_deploy_to_warn FAKE_SYSTEMD_REFUSES=contact-notice
+  grep -q 'fake systemctl: refused' "$FAKE_SSM/errors" || fail 'the deploy does not show why'
   [ -e "$FAKE_PRUNED" ] || fail 'the old images were not pruned'
-  pass "a timer that cannot be installed leaves the deploy successful, with a warning"
+  expect_notices 4
+  tail -n 1 "$FAKE_SNS" | grep -q -- '--subject wayfinder contact notices are not installed' || fail 'the email does not say what is wrong'
+  pass "a timer that cannot be installed leaves the deploy successful, with a warning and an email"
+
+  expect_deploy_to_warn FAKE_SYSTEMD_REFUSES=contact-notice FAKE_SNS_REFUSES=1
+  expect_notices 4
+  pass "the deploy still succeeds when that email is refused"
+}
+
+expect_deploy_to_warn() {
+  # shellcheck disable=SC2163 # Each argument is a whole NAME=value.
+  (export "$@" && deploy with-notices) || { cat "$host/deploy.log"; fail 'the live release was reported as failed'; }
+  grep -q '^::warning::Email notices are not installed' "$FAKE_SSM/output" || { cat "$host/deploy.log"; fail 'the deploy did not warn'; }
+}
+
+# Writing to /dev/full fails as it does on a full disk.
+it_keeps_a_working_timer_when_the_disk_is_full() {
+  local installed_file notices_before
+  deploy with-notices || { cat "$host/deploy.log"; fail 'the deploy failed'; }
+  for installed_file in "$HOST_CONFIG_DIRECTORY/contact-notice.env" "$timer_unit" "$service_unit"; do
+    cp "$installed_file" "$host/before"
+    ln -s /dev/full "$installed_file.new"
+    expect_deploy_to_warn FAKE_SNS_REFUSES=1
+    cmp -s "$host/before" "$installed_file" || fail "$(basename "$installed_file") was damaged"
+    [ ! -L "$installed_file.new" ] || fail 'an unfinished file was left behind'
+  done
+  notices_before=$(wc -l <"$FAKE_SNS")
+  run_timer_once || { cat "$run_log"; fail 'the timer no longer works'; }
+  expect_notices "$((notices_before + 1))"
+  pass "a full disk leaves the installed timer working"
 }
 
 it_fails_a_release_whose_caddy_cannot_reload() {

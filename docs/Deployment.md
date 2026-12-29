@@ -230,8 +230,8 @@ nothing about it can be reached from outside.
 - **The deploy installs it,** through `RELEASE_FILES` and `AFTER_RELEASE_COMMAND` in
   `deploy/nuwa.env`, because user data would replace the host and nuwa has no place for an app's own
   units. `AFTER_RELEASE_COMMAND` repeats nuwa's default, which it replaces; CI checks that they match.
-  If the timer cannot be installed, the release still counts as good, and the Deploy run shows a
-  warning that email notices are not installed.
+  If the timer cannot be installed, the release still counts as good, and the Deploy run and an
+  email say that email notices are not installed.
 
 ```bash
 systemctl list-timers wayfinder-contact-notice.timer

@@ -31,13 +31,13 @@ accept_notice() {
 
 run_on_host() {
   local command_status=Success
-  env -u NUWA_CONFIG bash -c "$(jq -r '.commands[0]' <<<"$1")" >"$FAKE_SSM/output" 2>&1 </dev/null || command_status=Failed
+  env -u NUWA_CONFIG bash -c "$(jq -r '.commands[0]' <<<"$1")" >"$FAKE_SSM/output" 2>"$FAKE_SSM/errors" </dev/null || command_status=Failed
   echo "$command_status" >"$FAKE_SSM/status"
   echo stand-in-command
 }
 
 describe_command() {
-  if [ "$1" = Status ]; then cat "$FAKE_SSM/status"; else cat "$FAKE_SSM/output"; fi
+  if [ "$1" = Status ]; then cat "$FAKE_SSM/status"; else cat "$FAKE_SSM/output" "$FAKE_SSM/errors"; fi
 }
 
 option() {
