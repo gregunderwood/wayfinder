@@ -31,7 +31,11 @@ npx cypress run --project apps/web-e2e --config-file cypress.stack.config.ts   #
 
 The stack suite needs an admin: `docker compose exec api node main.js create-admin --email
 admin@example.com`, with the password in `cypress.stack.config.ts`. CI runs it on every PR, after
-releasing onto an empty database and exercising both rollback paths.
+releasing onto an empty database and exercising both rollback paths. Some GitHub runners hold
+`127.0.0.2:443` with their own outbound proxy
+([actions/runner-images#15496](https://github.com/actions/runner-images/issues/15496)), so CI layers
+[docker-compose.hosted-runner.yml](../.github/docker-compose.hosted-runner.yml) to publish 443 on
+`127.0.0.1` only, and checks separately that production still publishes it on every address.
 
 Vitest globals are on: `describe`, `it`, `expect` and `vi` need no import.
 

@@ -61,6 +61,7 @@ jobs:
       AWS_REGION: ca-central-1
       BROKEN_API_IMAGE: wayfinder-api:broken
       NUWA_CONFIG: deploy/nuwa.env
+      COMPOSE_FILE: docker-compose.yml:.github/docker-compose.hosted-runner.yml
     steps:
       - uses: actions/checkout@v7
 
@@ -87,14 +88,19 @@ jobs:
             echo "APP_DIRECTORY=$GITHUB_WORKSPACE"
           } >> "$GITHUB_ENV"
 
-      - name: Check the production compose override
-        run: docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet
+      - name: Check that production publishes the web ports on every address
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.production.yml config --format json |
+            jq -e '[.services.caddy.ports[] | select(.host_ip == null) | "\(.published):\(.target)/\(.protocol)"] | sort == ["443:443/tcp", "443:443/udp", "80:80/tcp"]' >/dev/null ||
+            { echo 'production does not publish 80 and 443 on every address, each to the same port in Caddy'; exit 1; }
 
       - name: Contact notices are sent once, retried and private
         run: env -u COMPOSE_FILE .github/scripts/test-contact-notice.sh
 
       - name: Release onto an empty database, as a deploy does
         run: |
+          echo 'Already listening on the web ports:'
+          sudo ss --listening --tcp --udp --numeric --processes 'sport = :80 or sport = :443'
           node_modules/nuwa/host/release.sh ci-first
           ls "$FAKE_S3/$BACKUP_BUCKET"/postgres/*-ci-first.dump || { echo 'no backup before migrating'; exit 1; }
           docker compose run --rm -T api node main.js migrate:show | grep -q 'The schema is up to date' || { echo 'migrations still pending'; exit 1; }
