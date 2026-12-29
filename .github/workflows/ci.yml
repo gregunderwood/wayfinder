@@ -60,6 +60,7 @@ jobs:
       BACKUP_BUCKET: ci-backups
       AWS_REGION: ca-central-1
       BROKEN_API_IMAGE: wayfinder-api:broken
+      WRONG_DATA_ENCRYPTION_KEY: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
       NUWA_CONFIG: deploy/nuwa.env
       COMPOSE_FILE: docker-compose.yml:.github/docker-compose.hosted-runner.yml
     steps:
@@ -208,6 +209,9 @@ jobs:
           done
           [ "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q api)")" = "$API_IMAGE" ] || { echo 'the previous API image was not restored'; exit 1; }
           [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/work/gateway)" = 200 ] || { echo 'the site is not serving'; exit 1; }
+
+      - name: A release whose key cannot read the stored data stops, and the current release keeps serving
+        run: .github/scripts/test-wrong-key-release.sh
 
       - name: Public and admin end to end, against the stack
         run: npx cypress run --project apps/web-e2e --config-file cypress.stack.config.ts

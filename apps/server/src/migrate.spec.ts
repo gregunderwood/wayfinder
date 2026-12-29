@@ -2,6 +2,8 @@ import { Logger } from '@nestjs/common';
 import { PROJECT_TAGLINE_MAX_LENGTH } from '@wayfinder/domain';
 import type { MigrationInterface } from 'typeorm';
 import { inject } from 'vitest';
+import { AdminUserEntity } from './app/auth/models';
+import { DataCipher } from './app/common/data-cipher';
 import {
   isMigrationCommand,
   runMigrationCommand,
@@ -10,6 +12,10 @@ import {
 } from './migrate';
 import * as migrations from './migrations';
 import { useTestDatabase } from './testing/test-database';
+import {
+  OTHER_DATA_ENCRYPTION_KEY,
+  TEST_DATA_ENCRYPTION_KEY,
+} from './testing/test-secrets';
 
 const LOCK_WAIT_TIMEOUT_MS = 4_000;
 const COPY_TABLE = 'projects_before_refresh';
@@ -25,6 +31,7 @@ describe('migration commands', () => {
       DATABASE_USER: server.username,
       DATABASE_PASSWORD: server.password,
       DATABASE_NAME: String(database.dataSource.options.database),
+      DATA_ENCRYPTION_KEY: TEST_DATA_ENCRYPTION_KEY.toString('hex'),
     }[name];
   }
 
@@ -61,6 +68,71 @@ describe('migration commands', () => {
       );
     },
   );
+
+  describe('with a key that cannot read the stored data', () => {
+    const wrongKeyEnv = (name: string): string | undefined =>
+      name === 'DATA_ENCRYPTION_KEY'
+        ? OTHER_DATA_ENCRYPTION_KEY.toString('hex')
+        : testDatabaseEnv(name);
+
+    async function storeAdmin(): Promise<void> {
+      await database.dataSource.getRepository(AdminUserEntity).insert({
+        encryptedEmail: new DataCipher(TEST_DATA_ENCRYPTION_KEY).encrypt(
+          'owner@example.com',
+        ),
+        passwordHash: 'unused',
+      });
+    }
+
+    function countAppliedMigrations(): Promise<[{ count: number }]> {
+      return database.dataSource.query(
+        'SELECT count(*)::int AS count FROM migrations',
+      );
+    }
+
+    it('refuses to migrate, and leaves pending migrations unapplied', async () => {
+      await runMigrationCommand('migrate:revert', testDatabaseEnv);
+      const appliedBefore = await countAppliedMigrations();
+      await storeAdmin();
+
+      await expect(
+        runMigrationCommand('migrate:run', wrongKeyEnv),
+      ).rejects.toThrow('DATA_ENCRYPTION_KEY does not match the stored data');
+
+      expect(await countAppliedMigrations()).toEqual(appliedBefore);
+      await runMigrationCommand('migrate:run', testDatabaseEnv);
+    });
+
+    it('still reverts, so a rollback is never blocked', async () => {
+      await storeAdmin();
+
+      expect(await runMigrationCommand('migrate:revert', wrongKeyEnv)).toBe(
+        SUCCESS_EXIT_CODE,
+      );
+
+      await runMigrationCommand('migrate:run', testDatabaseEnv);
+    });
+
+    it('migrates a database that has no tables yet', async () => {
+      const migrationCount = Object.values(migrations).length;
+      for (let reverted = 0; reverted < migrationCount; reverted++) {
+        await runMigrationCommand('migrate:revert', testDatabaseEnv);
+      }
+
+      expect(await runMigrationCommand('migrate:run', wrongKeyEnv)).toBe(
+        SUCCESS_EXIT_CODE,
+      );
+    });
+  });
+
+  it('reports a database it cannot reach as that, not as a wrong key', async () => {
+    const unreachableEnv = (name: string): string | undefined =>
+      name === 'DATABASE_PORT' ? '1' : testDatabaseEnv(name);
+
+    await expect(
+      runMigrationCommand('migrate:run', unreachableEnv),
+    ).rejects.toThrow('ECONNREFUSED');
+  });
 
   describe('the project content migrations', () => {
     interface ProjectRow {

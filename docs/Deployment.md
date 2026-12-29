@@ -62,8 +62,10 @@ mounted, so Postgres can never quietly write to the root disk. `release.sh` then
 1. **Backs up** to `postgres/<timestamp>-pre-deploy-<sha>.dump` in the backup bucket, so there is
    a restore point from just before every release. A failed backup stops the deploy.
 2. **Migrates with the new API image** (`node main.js migrate:run`) while the old containers
-   still serve. If a migration fails, it rolls itself back, any earlier ones from the same run are
-   reverted, and the deploy stops with the old release serving.
+   still serve. It first checks that `DATA_ENCRYPTION_KEY` can read the stored data, and
+   [stops the deploy if it cannot](#a-release-refused-for-its-key). If a migration fails, it rolls
+   itself back, any earlier ones from the same run are reverted, and the deploy stops with the old
+   release serving.
 3. **Switches** every container and waits for its healthcheck.
 4. **If the new release never becomes healthy,** it restores the previous images, then reverts
    exactly the migrations it applied, still with the new image (only it has their `down`), and
@@ -109,6 +111,214 @@ never become healthy under them. Nothing runs the smoke check afterwards, so loo
 `host/activate-release.sh` is on the host only once a nuwa deploy has unpacked there. If the first
 one stops before that, the previous release is still serving; to change it, revert the nuwa commit
 on `main`, which deploys with the old scripts.
+
+### A release refused for its key
+
+`DATA_ENCRYPTION_KEY does not match the stored data` means that nothing stored can be read with the
+key the release was given. Nothing is lost yet.
+
+**Do not roll back, and do not deploy or merge until a step below says so.** A release from before this
+check would start with the wrong key, store messages nobody can read, and replace the last copies of
+the right key on the host.
+
+The log names keys by id, never by value:
+
+```text
+it is key <current id>, and the data was encrypted with key <earlier id>
+```
+
+- **From a deploy**, the old release is still serving with its own key, and nothing was migrated.
+- **From the API starting**, such as after restoring a backup made under another key, the API is down
+  and Docker keeps retrying it. Project pages answer 503, and the form cannot send.
+
+The way out is to put the earlier key back. Write down the earlier id from the log, then look in the
+two places below, in order. No command here puts a key in the shell history.
+
+#### Look for the key in Parameter Store
+
+On your own machine:
+
+1. List the versions. You see a number and a date for each:
+
+   ```bash
+   aws ssm get-parameter-history --profile wayfinder --region ca-central-1 \
+     --name /wayfinder/production/data-encryption-key --query 'Parameters[].[Version,LastModifiedDate]'
+   ```
+
+2. Print the id of each version, newest first. You see 8 characters, not the key:
+
+   ```bash
+   aws ssm get-parameter --profile wayfinder --region ca-central-1 --with-decryption \
+     --name /wayfinder/production/data-encryption-key:<version> --query Parameter.Value --output text |
+     xxd -r -p | sha256sum | cut -c1-8
+   ```
+
+   **No version has the earlier id?** Stop here and [look on the host](#look-for-the-key-on-the-host).
+
+3. Make the version with the earlier id current again. You see a new version number:
+
+   ```bash
+   aws ssm put-parameter --profile wayfinder --region ca-central-1 --type SecureString --overwrite \
+     --name /wayfinder/production/data-encryption-key --value "$(
+       aws ssm get-parameter --profile wayfinder --region ca-central-1 --with-decryption \
+         --name /wayfinder/production/data-encryption-key:<version> --query Parameter.Value --output text
+     )"
+   ```
+
+4. Run the Deploy workflow. The host reads the key only during a deploy.
+5. Sign in to the site. If it works, you are done.
+
+#### Look for the key on the host
+
+After a refused deploy the serving release's key is still here, in `.env` and in its container.
+
+1. Open [a shell on the host](#getting-a-shell), as root, in `/opt/wayfinder`.
+2. Save every copy the host has, in a file only root can read. It is safe to run twice. You see how
+   many copies were saved; **if it is 0, stop**, because something is wrong with the command:
+
+   ```bash
+   (umask 077 && { cat .env*; docker ps -aq | xargs docker inspect \
+     --format '{{range .Config.Env}}{{println .}}{{end}}'; } >>/root/wayfinder-env-copies)
+   grep -c '^DATA_ENCRYPTION_KEY=' /root/wayfinder-env-copies
+   ```
+
+3. Print the id of each key saved. You see 8 characters a line, not the keys:
+
+   ```bash
+   sed -n 's/^DATA_ENCRYPTION_KEY=//p' /root/wayfinder-env-copies | sort -u |
+     while read -r saved_key; do
+       printf "$(sed 's/../\\x&/g' <<<"$saved_key")" | sha256sum | cut -c1-8
+     done
+   ```
+
+   **None is the earlier id?** Stop here and read [When the earlier key is
+   gone](#when-the-earlier-key-is-gone).
+
+4. Show the keys, in the same order as their ids, and copy the one whose id matched:
+
+   ```bash
+   sed -n 's/^DATA_ENCRYPTION_KEY=//p' /root/wayfinder-env-copies | sort -u
+   ```
+
+5. On your own machine, run this and paste the key at the prompt, which does not show it. You see a
+   new version number:
+
+   ```bash
+   read -rsp 'Key: ' data_encryption_key && aws ssm put-parameter --profile wayfinder \
+     --region ca-central-1 --type SecureString --overwrite \
+     --name /wayfinder/production/data-encryption-key --value "$data_encryption_key"
+   ```
+
+6. Forget it in that terminal:
+
+   ```bash
+   unset data_encryption_key
+   ```
+
+7. Run the Deploy workflow, then sign in to the site. If it works, remove the saved copies on the
+   host: `rm /root/wayfinder-env-copies`.
+
+#### If the log says `Could not check DATA_ENCRYPTION_KEY`
+
+The API started without an answer, so it may be running with a wrong key. Sign in to the site, in a
+private window. **If that works, the key is right** and there is nothing to do. If it does not:
+
+1. Open [a shell on the host](#getting-a-shell), as root, in `/opt/wayfinder`.
+2. Stop the API, so it stores no more messages under a wrong key:
+
+   ```bash
+   docker compose stop api
+   ```
+
+3. Find the earlier id, which this log does not give. You see it on the `admin` line, after `v1:`:
+
+   ```bash
+   docker compose exec -T postgres psql -U wayfinder -d wayfinder \
+     -c "SELECT 'admin' AS stored, left(encrypted_email, 12) AS starts_with FROM admin_users"
+   ```
+
+4. Look for the key with that id [in Parameter Store](#look-for-the-key-in-parameter-store), then [on
+   the host](#look-for-the-key-on-the-host).
+
+### When the earlier key is gone
+
+**Stop. Most of the time the key is not gone.** Go on only when all of these are true:
+
+- **Signing in to the site does not work**, tried in a private window. If it works, the key being
+  served is the good one: go back and [take it from the host](#look-for-the-key-on-the-host).
+- **You looked in [Parameter Store](#look-for-the-key-in-parameter-store) and [on the
+  host](#look-for-the-key-on-the-host)**, and no id there is the earlier id. The host's part also
+  saved the copies that the last step here would replace.
+- **No copy is anywhere else**: a password manager, another machine, whoever made the backup.
+- **If this began with a restore**, no backup made under the current key would do instead.
+
+Not sure? Stop here; waiting deletes nothing. What follows replaces the admin account, the only thing
+that has to go. **It deletes no message**: they stay in the database, unreadable, and can be read
+again if the key turns up. Projects are not encrypted.
+
+1. Open [a shell on the host](#getting-a-shell), as root, in `/opt/wayfinder`.
+2. Stop the API. Project pages answer 503 until the last step:
+
+   ```bash
+   docker compose stop api
+   ```
+
+3. Take a backup. You see `Backed up to s3://…`; **if not, stop**. It expires after 30 days, so
+   download it if you may need it for longer:
+
+   ```bash
+   (set -a && . /etc/wayfinder/backup.env && set +a && host/backup-database.sh before-new-admin)
+   ```
+
+4. Count what is stored under each key. This changes nothing:
+
+   ```bash
+   docker compose exec -T postgres psql -U wayfinder -d wayfinder <<'SQL'
+   SELECT 'admin' AS stored, left(encrypted_email, 12) AS starts_with, count(*) FROM admin_users GROUP BY 2
+   UNION ALL
+   SELECT 'messages', left(encrypted_name, 12), count(*) FROM contact_messages GROUP BY 2;
+   SQL
+   ```
+
+   You see one `admin` line, and a `messages` line for each key: `v1:`, the key's id, then `:`. **If
+   any line has the current id, or the id of a key you found, stop**: that key still reads something.
+   With no `admin` line, skip the next step.
+
+5. Delete the admin account, putting in what its line starts with. You see `DELETE 1`. **`DELETE 0`
+   means nothing was deleted**, because the value is not the one in the table:
+
+   ```bash
+   grep -q '^DATA_ENCRYPTION_KEY=' /root/wayfinder-env-copies && docker compose exec -T postgres \
+     psql -U wayfinder -d wayfinder -v starts_with='<starts_with of the admin line>' <<'SQL'
+   DELETE FROM admin_users WHERE left(encrypted_email, 12) = :'starts_with';
+   SQL
+   ```
+
+   If you see no `DELETE` at all, no key was saved: go back and [save them](#look-for-the-key-on-the-host).
+
+6. Create the admin again under the key in Parameter Store, typing the password at the prompt. You see
+   `Admin created.` This too runs only if the keys were saved:
+
+   ```bash
+   grep -q '^DATA_ENCRYPTION_KEY=' /root/wayfinder-env-copies &&
+     DATA_ENCRYPTION_KEY=$(aws ssm get-parameter --region ca-central-1 --with-decryption \
+       --name /wayfinder/production/data-encryption-key --query Parameter.Value --output text) \
+     docker compose run --rm api node main.js create-admin --email <address>
+   ```
+
+7. Run the Deploy workflow, which gives the API the same key and starts it.
+8. Sign in to the site. The old messages are listed as unreadable.
+
+**Keep the saved copies until you are certain their keys read nothing**, then delete them on the host
+with `rm /root/wayfinder-env-copies`. Do not leave the file for good: it also holds the database
+password and the secret that signs sessions. It is on the host's own disk, so a replaced host loses it.
+
+The unreadable messages can go at the same time, one by one in the admin. Any left are deleted 12 months
+after they arrived.
+
+**If the earlier key turns up after all**, put it back and the old messages can be read again. The new
+admin and every message since then become the unreadable ones, so signing in fails until you replace the
+admin once more: repeat the steps above, where the `messages` lines with the current id are now expected.
 
 ### What a rollback leaves alone
 
@@ -271,7 +481,8 @@ stand-in AWS command in `.github/scripts/fake-aws`, and run on your machine too.
 
   Changing `jwt-secret` signs every session out. **Never change `data-encryption-key`**: the
   encrypted columns can only be read with the key that wrote them, and backups hold the same
-  ciphertext, so a lost key is lost data.
+  ciphertext, so a lost key is lost data. A deploy with a changed one
+  [is refused](#a-release-refused-for-its-key).
 
 - **Backups** run nightly at 10:30 UTC: `pg_dump` to the data volume, checked with
   `pg_restore --list`, then uploaded to `s3://wayfinder-backups-742188596859/postgres/<timestamp>.dump`.
@@ -288,6 +499,10 @@ stand-in AWS command in `.github/scripts/fake-aws`, and run on your machine too.
   docker compose stop api                               # before restoring over production:
   host/restore-database.sh latest wayfinder && docker compose start api
   ```
+
+  Then sign in to the site: a backup made under another key
+  [stops the API](#a-release-refused-for-its-key), or leaves `Could not check DATA_ENCRYPTION_KEY` in
+  its log.
 
 - **The admin account** is created once, from a shell on the host, with the password typed at the
   prompt so it never reaches history or a log:

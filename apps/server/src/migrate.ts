@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { DataCipher, readDataEncryptionKey } from './app/common/data-cipher';
+import { requireKeyMatchesStoredData } from './app/common/stored-data-key';
 import {
   databaseOptions,
   type EnvLookup,
@@ -10,11 +12,13 @@ export const MIGRATION_COMMAND_PREFIX = 'migrate:';
 export const SUCCESS_EXIT_CODE = 0;
 export const USAGE_ERROR_EXIT_CODE = 2;
 
+const KEY_CHECK_TIME_LIMIT_MS = 60_000;
+
 const logger = new Logger('Migrations');
 
 const MIGRATION_COMMANDS: Record<
   string,
-  (dataSource: DataSource) => Promise<void>
+  (dataSource: DataSource, env: EnvLookup) => Promise<void>
 > = {
   show: showMigrations,
   run: runPendingMigrations,
@@ -44,7 +48,7 @@ export async function runMigrationCommand(
 
   const dataSource = await connect(env);
   try {
-    await command(dataSource);
+    await command(dataSource, env);
     return SUCCESS_EXIT_CODE;
   } finally {
     await dataSource.destroy();
@@ -67,7 +71,16 @@ async function showMigrations(dataSource: DataSource): Promise<void> {
   );
 }
 
-async function runPendingMigrations(dataSource: DataSource): Promise<void> {
+// Before the switch, because a rollback after it runs the previous images with the new key.
+async function runPendingMigrations(
+  dataSource: DataSource,
+  env: EnvLookup,
+): Promise<void> {
+  await requireKeyMatchesStoredData(
+    dataSource,
+    new DataCipher(readDataEncryptionKey(env)),
+    KEY_CHECK_TIME_LIMIT_MS,
+  );
   const appliedMigrations = await dataSource.runMigrations({
     transaction: 'each',
   });

@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { GLOBAL_RATE_LIMIT } from './auth/session';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import { JsonOnlyWritesGuard } from './common/json-only-writes.guard';
+import { StoredDataKeyCheck } from './common/stored-data-key';
 import { ContactModule } from './contact/contact.module';
 import { HealthModule } from './health/health.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -27,6 +28,7 @@ import { ProjectsModule } from './projects/projects.module';
     ContactModule,
   ],
   providers: [
+    StoredDataKeyCheck,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JsonOnlyWritesGuard },
