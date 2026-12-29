@@ -299,7 +299,9 @@ async function dropCopyLeftByARestoredBackup(
   await queryRunner.query('DROP TABLE IF EXISTS projects_before_refresh');
 }
 
-async function keepProjectsAsTheyAre(queryRunner: QueryRunner): Promise<void> {
+export async function keepProjectsAsTheyAre(
+  queryRunner: QueryRunner,
+): Promise<void> {
   await queryRunner.query(
     'CREATE TABLE projects_before_refresh (LIKE projects)',
   );

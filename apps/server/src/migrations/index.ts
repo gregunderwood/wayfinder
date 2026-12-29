@@ -6,3 +6,4 @@ export { SeedProjects1793340727145 } from './1793340727145-seed-projects';
 export { RefreshProjects1798488699579 } from './1798488699579-refresh-projects';
 export { CreateContactMessagesTable1798489561781 } from './1798489561781-create-contact-messages-table';
 export { AddContactMessageAnnouncedAt1798500000000 } from './1798500000000-add-contact-message-announced-at';
+export { DropProjectsBeforeRefresh1798509900000 } from './1798509900000-drop-projects-before-refresh';

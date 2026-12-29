@@ -231,15 +231,20 @@ kept. The rows are inserted as published, with parameters rather than quoted SQL
 deletes those four slugs and nothing else. The database is the source of truth, and
 `projects.ts` was deleted in 3.5.
 
-**Rewriting published text in a migration.** `RefreshProjects1798488699579` changes rows that can
-also be edited in the admin, so it cannot know their previous text when it is written. Its `up`
+**Rewriting published text in a migration.** `RefreshProjects1798488699579` changed rows that can
+also be edited in the admin, so it could not know their previous text when it was written. Its `up`
 first copies every row it will touch into `projects_before_refresh`, and its `down` puts those
 copies back whole, ids and timestamps included, then drops the table. Rows it does not touch, such
 as Gateway, are never read or written. Reverting also discards any edit made to a touched row after
 the migration ran, so before reverting by hand, take a backup
 ([Deployment](Deployment.md#the-database)). Restoring a backup from before the migration leaves the
-table behind, so `up` replaces a leftover copy: the restored rows are the originals. Keep the table
-until a revert is no longer wanted; a later migration can then drop it.
+table behind, so `up` replaces a leftover copy: the restored rows are the originals.
+
+**The earlier text can no longer be reverted to.** Once the new pages were accepted,
+`DropProjectsBeforeRefresh1798509900000` dropped the copy. Its `down` makes one of the rows as they
+are now, so reverting it, and then the refresh, changes no project. The only way back to the earlier
+text is a database backup from before the refresh, and those expire after 30 days
+([Deployment](Deployment.md#the-database)).
 
 **Tests.** Every rule above is tested against real Postgres (see
 [Testing](Testing.md#the-test-database)), so the unique index and the published filter are
