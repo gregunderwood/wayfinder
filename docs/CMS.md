@@ -441,8 +441,8 @@ and the exception filter logs only 5xx errors. `contact.api.spec.ts` checks all 
 unreadable, and it can still be marked, archived and deleted. The API logs its id and the kind of
 failure (`DecryptionFailure`), nothing else.
 
-**If the key was changed**, the API refuses to start, so no message is ever stored under a key that
-cannot read the others ([Sensitive data](#sensitive-data)).
+**If the key was changed**, the API refuses to start instead of storing messages under a key that
+cannot read the others, unless the check ran out of time ([Sensitive data](#sensitive-data)).
 
 **No response under `/api/admin` may be stored.** `configureApp` puts `Cache-Control: no-store` on
 all of them, refusals included, so a browser keeps no copy of a decrypted message on disk.
