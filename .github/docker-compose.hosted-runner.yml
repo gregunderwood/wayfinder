@@ -1,0 +1,7 @@
+# Some GitHub runners hold 127.0.0.2:443 with their own outbound proxy, which blocks 0.0.0.0:443.
+services:
+  caddy:
+    ports: !override
+      - '80:80'
+      - '127.0.0.1:443:443'
+      - '443:443/udp'
