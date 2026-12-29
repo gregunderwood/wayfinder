@@ -87,11 +87,11 @@ jobs:
             echo "APP_DIRECTORY=$GITHUB_WORKSPACE"
           } >> "$GITHUB_ENV"
 
-      - name: Check the production compose override
+      - name: Check that production publishes the web ports on every address
         run: |
           docker compose -f docker-compose.yml -f docker-compose.production.yml config --format json |
-            jq -e '[.services.caddy.ports[] | select(.host_ip == null) | "\(.published)/\(.protocol)"] | sort == ["443/tcp", "443/udp", "80/tcp"]' >/dev/null ||
-            { echo 'production does not publish the web ports on every address'; exit 1; }
+            jq -e '[.services.caddy.ports[] | select(.host_ip == null) | "\(.published):\(.target)/\(.protocol)"] | sort == ["443:443/tcp", "443:443/udp", "80:80/tcp"]' >/dev/null ||
+            { echo 'production does not publish 80 and 443 on every address, each to the same port in Caddy'; exit 1; }
 
       - name: Release onto an empty database, as a deploy does
         run: |
