@@ -33,6 +33,7 @@ main() {
   it_does_not_repeat_a_notice_it_could_not_mark
   it_leaves_a_release_alone
   it_holds_back_a_flood
+  it_takes_turns
   it_reports_an_api_that_stays_down_once
   it_reveals_nothing_about_the_senders
   it_removes_the_timer_when_the_release_has_no_notices
@@ -187,17 +188,35 @@ it_holds_back_a_flood() {
   pass "after three emails in an hour the rest wait, then go out as one"
 }
 
+# Without turns, the second run would find the message still unmarked while the first is sending.
+it_takes_turns() {
+  local first_run
+  receive_message
+  FAKE_SNS_ONCE_ACCEPTED="touch '$host/accepted'; sleep 5" "$repository_root/deploy/contact-notice/announce.sh" \
+    >>"$every_run_log" 2>&1 &
+  first_run=$!
+  until [ -e "$host/accepted" ]; do
+    kill -0 "$first_run" || fail 'the first run stopped before sending'
+    sleep 0.1
+  done
+  expect_run_to_succeed
+  wait "$first_run" || fail 'the first run failed'
+  expect_notices 5
+  expect_waiting 0
+  pass "a run started during another waits its turn, and the message is announced once"
+}
+
 it_reports_an_api_that_stays_down_once() {
   docker compose stop api 2>/dev/null
   expect_run_to_fail
-  expect_notices 4
+  expect_notices 5
   minutes_pass_since 16 "$STATE_DIRECTORY/failing-since"
   FAKE_SNS_REFUSES=1 expect_run_to_fail
   expect_run_to_fail
-  expect_notices 5
+  expect_notices 6
   tail -n 1 "$FAKE_SNS" | grep -q -- '--subject wayfinder contact notices are failing' || fail 'the email does not say what is wrong'
   expect_run_to_fail
-  expect_notices 5
+  expect_notices 6
   docker compose start --wait api 2>/dev/null
   expect_run_to_succeed
   [ ! -e "$STATE_DIRECTORY/failing-since" ] || fail 'it still counts as failing'

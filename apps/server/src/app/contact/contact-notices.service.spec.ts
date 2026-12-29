@@ -39,6 +39,15 @@ describe('ContactNoticesService', () => {
     return identifiers[0]['id'];
   }
 
+  async function changeInAdmin(
+    messageId: string,
+    change: Partial<Pick<ContactMessageEntity, 'isRead' | 'isArchived'>>,
+  ): Promise<void> {
+    await database.dataSource
+      .getRepository(ContactMessageEntity)
+      .update(messageId, change);
+  }
+
   async function announceOneMessage(): Promise<void> {
     await receiveMessage();
     await notices.markAnnounced(await notices.findMessagesToAnnounce());
@@ -49,6 +58,27 @@ describe('ContactNoticesService', () => {
     const older = await receiveMessage(minutesAgo(5));
 
     expect(await notices.findMessagesToAnnounce()).toEqual([older, newer]);
+  });
+
+  it.each([{ isRead: true }, { isArchived: true }])(
+    'leaves out a message already handled in the admin: %j',
+    async (handled) => {
+      await changeInAdmin(await receiveMessage(), handled);
+      const unhandled = await receiveMessage();
+
+      expect(await notices.findMessagesToAnnounce()).toEqual([unhandled]);
+    },
+  );
+
+  it('marks a counted message that was read before it was marked, so making it unread again sends nothing', async () => {
+    const messageId = await receiveMessage();
+    const counted = await notices.findMessagesToAnnounce();
+    await changeInAdmin(messageId, { isRead: true });
+
+    await notices.markAnnounced(counted);
+    await changeInAdmin(messageId, { isRead: false });
+
+    expect(await notices.findMessagesToAnnounce()).toEqual([]);
   });
 
   it('keeps finding a message until it is marked, so a failed notice is retried', async () => {
@@ -104,6 +134,33 @@ describe('ContactNoticesService', () => {
     expect((await notices.findMessagesToAnnounce()).sort()).toEqual(
       held.sort(),
     );
+  });
+
+  it('still counts a notice towards the limits once its message was read', async () => {
+    for (let sentNotices = 0; sentNotices < 3; sentNotices++) {
+      await announceOneMessage();
+      clock.advanceBy(ONE_MINUTE_MS);
+    }
+    await database.dataSource
+      .getRepository(ContactMessageEntity)
+      .update({ isRead: false }, { isRead: true });
+    await receiveMessage();
+
+    expect(await notices.findMessagesToAnnounce()).toEqual([]);
+  });
+
+  it('holds back an eleventh notice until the first is a day old', async () => {
+    for (let sentNotices = 0; sentNotices < 10; sentNotices++) {
+      await announceOneMessage();
+      clock.advanceBy(ONE_HOUR_MS);
+    }
+    const held = await receiveMessage();
+
+    clock.advanceBy(14 * ONE_HOUR_MS - 1);
+    expect(await notices.findMessagesToAnnounce()).toEqual([]);
+
+    clock.advanceBy(1);
+    expect(await notices.findMessagesToAnnounce()).toEqual([held]);
   });
 
   it('counts one notice for many messages as one', async () => {

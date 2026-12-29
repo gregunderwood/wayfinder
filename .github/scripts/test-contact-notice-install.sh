@@ -11,6 +11,7 @@ host=$(mktemp -d)
 trap 'rm -rf "$host"' EXIT
 export PATH=$scripts_directory/fake-containers:$scripts_directory/fake-host:$scripts_directory/fake-aws:$PATH
 export FAKE_S3=$host/s3 FAKE_SNS=$host/notices FAKE_SSM=$host/ssm FAKE_SYSTEMCTL_LOG=$host/systemctl.log
+export FAKE_PRUNED=$host/pruned
 export APP_DIRECTORY=$host/app DATA_DIRECTORY=$host/data
 export HOST_CONFIG_DIRECTORY=$host/etc SYSTEMD_DIRECTORY=$host/systemd
 unset COMPOSE_FILE WEB_IMAGE API_IMAGE
@@ -27,11 +28,14 @@ main() {
 
   it_keeps_reloading_caddy_after_a_release
   it_installs_the_timer_with_a_deploy
+  it_announces_nothing_when_the_api_prints_something_else
   it_waits_while_a_release_is_running
   it_keeps_the_timer_when_a_release_fails
   it_forgets_a_release_that_was_cut_off
   it_removes_the_timer_after_a_rollback
   it_installs_the_timer_again_with_the_next_deploy
+  it_keeps_a_release_whose_timer_cannot_be_installed
+  it_fails_a_release_whose_caddy_cannot_reload
   echo "The contact notice timer follows the release."
 }
 
@@ -83,6 +87,14 @@ it_installs_the_timer_with_a_deploy() {
   pass "an ordinary deploy installs the timer, and it announces a message"
 }
 
+it_announces_nothing_when_the_api_prints_something_else() {
+  if FAKE_API_PRINTS='Ada Example wrote to you' run_timer_once; then fail 'the timer did not report what the API printed'; fi
+  grep -q 'something other than message ids' "$run_log" || { cat "$run_log"; fail 'the run failed for another reason'; }
+  if grep -q 'Ada Example' "$run_log" "$FAKE_SNS"; then fail 'what the API printed got out'; fi
+  expect_notices 1
+  pass "anything but message ids from the API is neither announced nor logged"
+}
+
 it_waits_while_a_release_is_running() {
   FAKE_DURING_RELEASE='run_timer_once' deploy with-notices-too || { cat "$host/deploy.log"; fail 'the deploy failed'; }
   grep -q 'A release is in progress' "$run_log" || { cat "$run_log"; fail 'the timer did not wait for the release'; }
@@ -121,6 +133,20 @@ it_installs_the_timer_again_with_the_next_deploy() {
   deploy with-notices || { cat "$host/deploy.log"; fail 'the deploy failed'; }
   [ -f "$timer_unit" ] || fail 'the timer did not come back'
   pass "the next release that has notices installs the timer again"
+}
+
+it_keeps_a_release_whose_timer_cannot_be_installed() {
+  rm -f "$FAKE_PRUNED"
+  FAKE_SYSTEMD_REFUSES=contact-notice deploy with-notices-again || { cat "$host/deploy.log"; fail 'the live release was reported as failed'; }
+  grep -q '^::warning::Email notices are not installed' "$host/deploy.log" || { cat "$host/deploy.log"; fail 'the deploy did not warn'; }
+  [ -e "$FAKE_PRUNED" ] || fail 'the old images were not pruned'
+  pass "a timer that cannot be installed leaves the deploy successful, with a warning"
+}
+
+it_fails_a_release_whose_caddy_cannot_reload() {
+  if FAKE_CADDY_REFUSES=1 deploy with-notices; then fail 'a refused Caddyfile did not fail the deploy'; fi
+  if grep -q 'Email notices are not installed' "$host/deploy.log"; then fail 'it blamed the timer'; fi
+  pass "a Caddyfile that cannot be loaded still fails the deploy"
 }
 
 config_before_notices() {

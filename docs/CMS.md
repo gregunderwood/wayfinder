@@ -388,7 +388,7 @@ A visitor writes to Greg at `/contact`, and he reads the message at `/admin/mess
 
 **Table `contact_messages`.** `id`, `encrypted_name`, `encrypted_email`, `encrypted_phone`
 (nullable), `encrypted_message`, `is_read`, `is_archived`, `announced_at` (null until Greg has been
-emailed about it), `created_at`, `updated_at`. Everything
+emailed about it, or if he handled it first), `created_at`, `updated_at`. Everything
 the sender types is layer 3, so the database and its backups say only when a message came, roughly
 how long it is and whether it was handled. The visitor's address is not stored.
 

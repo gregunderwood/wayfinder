@@ -86,7 +86,9 @@ gh workflow run Deploy -f sha=<full commit sha>
 ```
 
 Going back to a release from before contact notices leaves their timer running once more; it finds
-that the API has no such command and removes itself, within two minutes.
+that the API has no such command and removes itself, within two minutes. API images from before
+2026-10-28 do not say so: there the timer keeps failing, and `systemctl disable --now
+wayfinder-contact-notice.timer` stops it.
 
 ### Going back to before nuwa
 
@@ -203,25 +205,33 @@ aws sns get-topic-attributes --profile wayfinder --region ca-central-1 \
 ### Contact notices
 
 Every two minutes `wayfinder-contact-notice.timer` runs `deploy/contact-notice/announce.sh` on the
-host. It asks the API's container which messages are waiting (`node main.js contact-notice:waiting`),
-publishes how many to `wayfinder-alerts` with a link to `/admin/messages`, then marks those messages
-announced (`contact-notice:announced`). It runs on the host because only the host may publish, and
-the API side is a command rather than an endpoint, so nothing about it can be reached from outside.
+host. It asks the API's container which messages are waiting (`node main.js contact-notice:waiting`):
+those not yet announced, read or archived. It publishes how many to `wayfinder-alerts` with a link to
+`/admin/messages`, then marks those messages announced (`contact-notice:announced`). It runs on the
+host because only the host may publish, and the API side is a command rather than an endpoint, so
+nothing about it can be reached from outside.
 
 - **Marked only once accepted.** A refused notice leaves its messages waiting for the next run. An
   accepted one is kept on disk until its messages are marked, so a failure in between does not
   announce them again. Only losing the host, or the topic's answer, at that moment could.
 - **Nothing a sender typed leaves the database.** The script handles message ids and a count.
+- **Reverting its migration forgets what was announced.** After `migrate:revert` and a redeploy, every
+  message still unread and not archived is announced again, in one email.
 - **A flood is held back:** at most 3 emails an hour and 10 a day (`NOTICE_LIMITS`). The rest wait
   and go out as one. Deleting announced messages also forgets the notices they were in.
 - **It waits while a release runs,** which it knows from the `.env.previous` nuwa keeps until the
   release is healthy or rolled back. A restore stops the API, so runs then fail and are retried.
   Messages announced after the restored backup was taken may be announced once more.
-- **A failure is retried every run,** and one that lasts 15 minutes emails once, then daily. When
-  it is the topic itself that refuses, no email can say so: look at the journal.
+- **A failure is retried every run,** and one that lasts 15 minutes emails once, then daily. **Two
+  kinds of failure send no email:** the topic refusing everything, and the script stopping before it
+  can report, such as when `/etc/wayfinder/contact-notice.env` is missing. They show only on the host,
+  in `systemctl status wayfinder-contact-notice` and `journalctl -u wayfinder-contact-notice`. The
+  messages are unaffected, and unread at `/admin/messages`.
 - **The deploy installs it,** through `RELEASE_FILES` and `AFTER_RELEASE_COMMAND` in
   `deploy/nuwa.env`, because user data would replace the host and nuwa has no place for an app's own
   units. `AFTER_RELEASE_COMMAND` repeats nuwa's default, which it replaces; CI checks that they match.
+  If the timer cannot be installed, the release still counts as good, and the Deploy run shows a
+  warning that email notices are not installed.
 
 ```bash
 systemctl list-timers wayfinder-contact-notice.timer

@@ -36,6 +36,7 @@ export class ContactNoticesService {
       .createQueryBuilder('message')
       .select('message.id')
       .where('message.announcedAt IS NULL')
+      .andWhere('NOT message.isRead AND NOT message.isArchived')
       .orderBy('message.createdAt', 'ASC')
       .getMany();
     return waitingMessages.map(({ id }) => id);
