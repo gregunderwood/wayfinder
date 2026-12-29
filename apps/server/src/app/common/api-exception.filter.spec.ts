@@ -81,6 +81,18 @@ describe('ApiExceptionFilter', () => {
     ).toBe(ApiErrorCode.Internal);
   });
 
+  it('hides a middleware error that is not meant for the client', () => {
+    silenceErrorLog();
+    const upstreamRefusal = Object.assign(new Error('internal-host said no'), {
+      status: HttpStatus.FORBIDDEN,
+    });
+
+    expect(filter.toErrorResponse(upstreamRefusal)).toEqual([
+      500,
+      { code: ApiErrorCode.Internal, message: 'Internal server error' },
+    ]);
+  });
+
   it('hides an unexpected error from the client and logs it', () => {
     const logged = silenceErrorLog();
     expect(
