@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Records what would change instead of touching this machine's systemd. Refuses while $FAKE_SYSTEMD_REFUSES names the unit.
+echo "$*" >>"$FAKE_SYSTEMCTL_LOG"
+if [ -n "${FAKE_SYSTEMD_REFUSES:-}" ] && [[ $* == *"$FAKE_SYSTEMD_REFUSES"* ]]; then
+  echo "fake systemctl: refused $*" >&2
+  exit 1
+fi

@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for @APP_NAME@ contact messages to announce
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
