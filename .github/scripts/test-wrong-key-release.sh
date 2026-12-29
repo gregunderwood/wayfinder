@@ -26,6 +26,7 @@ a_release_with_a_wrong_key_stops_before_the_switch() {
   [ "$(post auth/login "$ADMIN_CREDENTIALS")" = 204 ] || fail 'sign-in stopped working'
   [ "$(post contact-messages "$CONTACT_MESSAGE")" = 201 ] || fail 'the contact form stopped working'
   [ "$(count_messages true)" = 1 ] || fail 'the message sent afterwards cannot be read'
+  report 'A release with a wrong key stops, and the current one still signs in and takes messages.'
 }
 
 the_api_does_not_start_with_a_wrong_key() {
@@ -33,6 +34,7 @@ the_api_does_not_start_with_a_wrong_key() {
   with_wrong_key timeout "$API_EXIT_TIMEOUT_SECONDS" docker compose run --rm --no-deps -T api >"$output" 2>&1 || exit_code=$?
   [ "$exit_code" = 1 ] || fail "the API ended with $exit_code instead of refusing to start"
   assert_refused_without_secrets
+  report 'The API does not start with a wrong key.'
 }
 
 the_right_key_starts_beside_one_damaged_message() {
@@ -40,6 +42,7 @@ the_right_key_starts_beside_one_damaged_message() {
   docker compose up -d --wait --force-recreate --no-deps api || fail 'one damaged message stopped the API'
   [ "$(count_messages false)" = 1 ] || fail 'the damaged message is not listed as unreadable'
   query 'DELETE FROM contact_messages'
+  echo 'The right key starts beside one damaged message, which is listed as unreadable.'
 }
 
 with_wrong_key() {
@@ -65,7 +68,12 @@ count_messages() {
 }
 
 query() {
-  docker compose exec -T postgres psql -U wayfinder -d wayfinder -c "$1"
+  docker compose exec -T postgres psql -U wayfinder -d wayfinder --quiet -c "$1"
+}
+
+report() {
+  echo "$1 It logged:"
+  grep "$REFUSAL" "$output"
 }
 
 fail() {
@@ -75,4 +83,3 @@ fail() {
 }
 
 main
-cat "$output"
