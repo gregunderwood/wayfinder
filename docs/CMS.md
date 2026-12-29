@@ -29,6 +29,7 @@ Built:
 - [../apps/server/src/app/common/stored-data-key.ts](../apps/server/src/app/common/stored-data-key.ts) — refuses a key that cannot read the stored data
 - [../apps/server/src/app/common/json-only-writes.guard.ts](../apps/server/src/app/common/json-only-writes.guard.ts) — the CSRF rule
 - [../apps/server/src/app/auth/](../apps/server/src/app/auth/) — module, controller, `auth.service.ts` (sessions), `admin-accounts.service.ts` (the account), `access-tokens.ts`, `admin.guard.ts`, `current-user.decorator.ts`, `session-cookies.ts`, `models.ts`, `dto/`
+- [../apps/server/src/contact-notice.ts](../apps/server/src/contact-notice.ts) — the `contact-notice:` commands
 - [../apps/server/src/create-admin.ts](../apps/server/src/create-admin.ts) — the `create-admin` command
 - [../libs/domain/src/lib/auth/auth.model.ts](../libs/domain/src/lib/auth/auth.model.ts) — `LoginPayload`, `AdminProfile`
 - [../apps/server/src/app/projects/](../apps/server/src/app/projects/) — module, `projects.controller.ts` (public), `admin-projects.controller.ts`, service, `models.ts`, `dto/` (the field rules both payloads share)
@@ -56,8 +57,8 @@ Database conventions: uuid primary keys (`gen_random_uuid()`), `snake_case` colu
 explicit `name:`, `timestamptz` only, and named indexes (`ix_projects_slug`). Each new entity is
 added to `ENTITIES` and each migration to `migrations/index.ts` by hand.
 
-Commands run in the image as `node main.js <command>`: `migrate:show|run|revert` and
-`create-admin`. Each deploy runs `migrate:run` itself ([Deployment](Deployment.md#deploying-the-site));
+Commands run in the image as `node main.js <command>`: `migrate:show|run|revert`, `create-admin` and
+`contact-notice:waiting|announced`, which only the host's timer runs. Each deploy runs `migrate:run` itself ([Deployment](Deployment.md#deploying-the-site));
 `create-admin` is only ever run by hand.
 
 ### Sensitive data
@@ -403,7 +404,8 @@ and CI's container job checks the 404, the 503s and the seeded projects against 
 A visitor writes to Greg at `/contact`, and he reads the message at `/admin/messages`.
 
 **Table `contact_messages`.** `id`, `encrypted_name`, `encrypted_email`, `encrypted_phone`
-(nullable), `encrypted_message`, `is_read`, `is_archived`, `created_at`, `updated_at`. Everything
+(nullable), `encrypted_message`, `is_read`, `is_archived`, `announced_at` (null until Greg has been
+emailed about it, or if he handled it first), `created_at`, `updated_at`. Everything
 the sender types is layer 3, so the database and its backups say only when a message came, roughly
 how long it is and whether it was handled. The visitor's address is not stored.
 
@@ -436,6 +438,11 @@ all of them, refusals included, so a browser keeps no copy of a decrypted messag
 The trap is `subject`, a field inside a `hidden` element: not shown, not reachable by keyboard,
 absent from the accessibility tree, and named and marked so autofill and password managers leave
 it alone. A message with it filled is answered as a success and dropped.
+
+**Greg is emailed when a message arrives**, with a count and a link and nothing the sender typed. A
+timer on the host sends it, through the `contact-notice:waiting` and `contact-notice:announced`
+commands; `ContactNoticesService` decides what is waiting and holds back a flood. See
+[Deployment](Deployment.md#contact-notices).
 
 **The form** is prerendered. Its button stays disabled until Angular takes over, so the browser
 never submits it natively, and what was typed before then is carried into the form. Errors

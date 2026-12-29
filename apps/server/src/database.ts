@@ -1,4 +1,5 @@
 import * as pg from 'pg';
+import { DataSource } from 'typeorm';
 import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 import { AdminUserEntity, RefreshTokenEntity } from './app/auth/models';
 import { ContactMessageEntity } from './app/contact/models';
@@ -63,6 +64,20 @@ export function databaseOptions(
       query_timeout: allowLongQueries ? undefined : QUERY_TIMEOUT_MS,
     },
   };
+}
+
+export async function withDatabase<Result>(
+  env: EnvLookup,
+  work: (dataSource: DataSource) => Promise<Result>,
+): Promise<Result> {
+  const dataSource = await new DataSource(
+    databaseOptions(readDatabaseConfig(env)),
+  ).initialize();
+  try {
+    return await work(dataSource);
+  } finally {
+    await dataSource.destroy();
+  }
 }
 
 function readPort(configuredPort: string | undefined): number {
