@@ -494,13 +494,14 @@ is why every check that can fail comes before it.
 
 6. **Check that it is the same data**, from a shell on the **new** host. You see `status: done`, then `caddy`
    and `postgres` among the folders. **If they are missing, do not deploy**: see
-   [below](#if-the-new-host-does-not-take-the-volume).
+   [below](#if-the-new-host-does-not-take-the-volume). At `status: error`, go there at once; waiting
+   changes nothing.
 
    ```bash
    sudo cloud-init status --wait && sudo ls /var/lib/wayfinder
    ```
 
-7. **Deploy the same release to it.** Nothing is built, because its images are in ECR. The site is back
+7. **Deploy the same release to it, only once step 6 has shown `caddy` and `postgres`.** Nothing is built, because its images are in ECR. The site is back
    when _Roll out_ ends. Check that the run you are watching started just now:
 
    ```bash
@@ -581,13 +582,24 @@ on your own machine:
   cloud-init status
   ```
 
-  At `error`, its setup stopped early, most likely on a failed download. Read
+  At `error`, act at once: its setup stopped early, most likely on a failed download. Read
   `/var/log/cloud-init-output.log`, then run the setup again. It formats the volume only if it finds
   nothing on it:
 
   ```bash
   bash /var/lib/cloud/instance/user-data.txt
   ```
+
+  When it works, its last line is `+ mount /var/lib/wayfinder`, with no error after it.
+  **`cloud-init status` still says `error`**, because it reports the first boot, so check this instead of
+  step 6:
+
+  ```bash
+  mountpoint /var/lib/wayfinder && ls /var/lib/wayfinder
+  ```
+
+  You see `/var/lib/wayfinder is a mountpoint`, then `caddy` and `postgres` among the folders. Go on with
+  step 7.
 
 - **Attached to the new host, but `caddy` and `postgres` are missing:** run `mountpoint /var/lib/wayfinder`.
   If it is not mounted, `mount /var/lib/wayfinder`. **If it is mounted and empty, it was formatted**:
@@ -599,8 +611,13 @@ on your own machine:
 database. **Use the snapshot** only if that backup does not restore. It is the volume as it was after
 everything stopped, certificates included.
 
-**From the backup**, on the new host. If Postgres does not start on the data, first run
-`mv /var/lib/wayfinder/postgres /var/lib/wayfinder/postgres-broken`.
+**From the backup**, on the new host. If Postgres does not start on the data, first stop every container,
+so that none keeps using the folder, and move it aside:
+
+```bash
+docker ps --quiet | xargs --no-run-if-empty docker stop
+mv /var/lib/wayfinder/postgres /var/lib/wayfinder/postgres-broken
+```
 
 1. Run the Deploy workflow, which makes an empty database.
 2. Restore the backup from step 2 of [the replacement](#the-replacement), **not the one from the drill**,
