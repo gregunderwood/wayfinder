@@ -4,7 +4,7 @@ import { Meta, Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { ProjectKind, type ProjectSummary } from '@wayfinder/domain';
 import type { PageData } from '../../core/page-data';
-import { absoluteUrl } from '../../core/site.config';
+import { absoluteUrl, SITE_NAME } from '../../core/site.config';
 import { WorkList } from './work-list';
 import { WORK_VIEWS, type WorkView } from './work-views';
 
@@ -87,6 +87,9 @@ describe('WorkList', () => {
 
       const description = TestBed.inject(Meta).getTag('name="description"');
       const canonical = document.head.querySelector('link[rel="canonical"]');
+      expect(TestBed.inject(Title).getTitle()).toBe(
+        `${view.title} · ${SITE_NAME}`,
+      );
       expect(description?.content).toBe(view.description);
       expect(canonical?.getAttribute('href')).toBe(absoluteUrl(view.path));
     },
