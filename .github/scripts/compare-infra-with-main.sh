@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: compare-infra-with-main.sh [<base commit>]: synthesizes infra/ at the merge base with main and in
-# this checkout, and fails if any template or stack setting differs. Reads the pinned AMI, so it needs no AWS access.
+# this checkout, each with the nuwa it pins, and fails if any template or stack setting differs. Every other package is
+# this checkout's. Reads the pinned AMI, so it needs no AWS access.
 set -euo pipefail
 repository_root=$(git rev-parse --show-toplevel)
 base_commit=$(git -C "$repository_root" rev-parse "${1:-$(git -C "$repository_root" merge-base origin/main HEAD)}")
@@ -21,7 +22,37 @@ main() {
 export_base_infra() {
   mkdir "$base_checkout"
   git -C "$repository_root" archive "$base_commit" infra tsconfig.base.json | tar -x -C "$base_checkout"
-  ln -s "$repository_root/node_modules" "$base_checkout/node_modules"
+  link_packages
+  install_nuwa_pinned_by_base
+}
+
+link_packages() {
+  mkdir "$base_checkout/node_modules"
+  find "$repository_root/node_modules" -mindepth 1 -maxdepth 1 ! -name nuwa \
+    -exec ln -s -t "$base_checkout/node_modules" {} +
+}
+
+install_nuwa_pinned_by_base() {
+  local base_nuwa installed_nuwa=$repository_root/node_modules/nuwa
+  base_nuwa=$(git -C "$repository_root" show "$base_commit:package-lock.json" | read_locked_nuwa)
+  if [ "$base_nuwa" = "$(read_locked_nuwa <"$repository_root/package-lock.json")" ]; then
+    ln -s "$installed_nuwa" "$base_checkout/node_modules/nuwa"
+    return
+  fi
+  echo "The base pins another nuwa, so building that one: $base_nuwa"
+  build_nuwa "$base_nuwa" "$base_checkout/node_modules/nuwa"
+}
+
+read_locked_nuwa() {
+  jq -r '.packages["node_modules/nuwa"].resolved'
+}
+
+build_nuwa() {
+  local locked_nuwa=$1 destination=$2 install_directory=$work_directory/base-nuwa
+  mkdir "$install_directory"
+  npm install --prefix "$install_directory" --no-audit --no-fund --legacy-peer-deps --loglevel error "$locked_nuwa" \
+    >/dev/null
+  mv "$install_directory/node_modules/nuwa" "$destination"
 }
 
 synthesize() {
