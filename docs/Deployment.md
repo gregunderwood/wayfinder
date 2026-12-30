@@ -501,8 +501,9 @@ is why every check that can fail comes before it.
    sudo cloud-init status --wait && sudo ls /var/lib/wayfinder
    ```
 
-7. **Deploy the same release to it, only once step 6 has shown `caddy` and `postgres`.** Nothing is built, because its images are in ECR. The site is back
-   when _Roll out_ ends. Check that the run you are watching started just now:
+7. **Deploy the same release to it, only once step 6 has shown `caddy` and `postgres`.** Nothing
+   is built, because its images are in ECR. The site is back when _Roll out_ ends. Check that the run you
+   are watching started just now:
 
    ```bash
    gh workflow run Deploy && sleep 10
