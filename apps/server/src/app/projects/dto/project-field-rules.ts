@@ -29,6 +29,7 @@ const LONGEST_STACK_ENTRY = 60;
 const LONGEST_BODY = 100_000;
 const LONGEST_URL = 2048;
 const HIGHEST_SORT_ORDER = 10_000;
+const SOMETHING_BESIDES_SPACES = /\S/;
 
 type PropertyRules = () => PropertyDecorator;
 
@@ -42,7 +43,13 @@ export const IsSlug: PropertyRules = () =>
   );
 
 export const IsShortText: PropertyRules = () =>
-  applyDecorators(IsString(), IsNotEmpty(), MaxLength(LONGEST_SHORT_TEXT));
+  applyDecorators(
+    IsString(),
+    MaxLength(LONGEST_SHORT_TEXT),
+    Matches(SOMETHING_BESIDES_SPACES, {
+      message: '$property must not be blank',
+    }),
+  );
 
 export const IsOptionalShortText: PropertyRules = () =>
   applyDecorators(IsOptional(), IsShortText());

@@ -154,6 +154,9 @@ describe('projects API', () => {
     ['a script URL', { liveUrl: 'javascript:alert(1)' }],
     ['a field the contract does not have', { id: SOME_ID }],
     ['a missing name', { name: undefined }],
+    ['a company of only spaces', { company: '   ' }],
+    ['a company too long for a heading', { company: 'x'.repeat(121) }],
+    ['a company that is not text', { company: 7 }],
   ])('rejects a project with %s', async (_case, overrides) => {
     const response = await send('POST', '/admin/projects', {
       cookies: adminCookies,

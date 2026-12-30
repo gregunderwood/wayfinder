@@ -369,6 +369,18 @@ describe('migration commands', () => {
       expect(reverted['name']).toBe(nameWithCompany);
     });
 
+    it('leaves the short name on a revert when the admin had already chosen it', async () => {
+      const shortName = 'Authentication Gateway';
+      await migrateUpToCompanyProjects();
+      await editInTheAdmin('gateway', { name: shortName });
+
+      await runSuccessfully('migrate:run');
+      await revertCompanyProjects();
+
+      const [reverted] = await readProjects(['gateway']);
+      expect(reverted['name']).toBe(shortName);
+    });
+
     it('reverts the company projects to the places before them, and keeps text edited since', async () => {
       await migrateUpToCompanyProjects();
       await editInTheAdmin('ptah', { featured: 'false', sort_order: '7' });
