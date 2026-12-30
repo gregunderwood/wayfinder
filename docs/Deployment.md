@@ -524,7 +524,9 @@ is why every check that can fail comes before it.
 
 If the deploy stops with `the data volume is not mounted`, step 6 was skipped; do that and run it again. If
 the release never becomes healthy, **run the same one again first**: a new host is slow, and a release has
-three minutes. Only then try an earlier commit, with `-f sha=<full commit sha>`.
+three minutes. Only then try an earlier commit, with `-f sha=<full commit sha>`. If it fails twice with no
+`Backed up to` line in _Roll out_, Postgres did not start on the data: follow
+[Restoring the data on the new host](#restoring-the-data-on-the-new-host).
 
 ### After
 
@@ -584,8 +586,10 @@ on your own machine:
   ```
 
   At `error`, act at once: its setup stopped early, most likely on a failed download. Read
-  `/var/log/cloud-init-output.log`, then run the setup again. It formats the volume only if it finds
-  nothing on it:
+  `/var/log/cloud-init-output.log`. If `mountpoint /var/lib/wayfinder && ls /var/lib/wayfinder` already
+  shows `caddy` and `postgres`, go on with step 7. If step 5 already shows the volume attached to the new
+  host, do not run the setup again: mount it as in the next point, and check again. Otherwise run the setup
+  again. It formats the volume only if it finds nothing on it:
 
   ```bash
   bash /var/lib/cloud/instance/user-data.txt
@@ -603,8 +607,17 @@ on your own machine:
   step 7.
 
 - **Attached to the new host, but `caddy` and `postgres` are missing:** run `mountpoint /var/lib/wayfinder`.
-  If it is not mounted, `mount /var/lib/wayfinder`. **If it is mounted and empty, it was formatted**:
-  restore the data.
+  If it is not mounted, mount it. The setup may have stopped before it wrote the `/etc/fstab` line, so this
+  adds it if it is missing:
+
+  ```bash
+  mkdir -p /var/lib/wayfinder
+  grep -q /var/lib/wayfinder /etc/fstab ||
+    echo 'LABEL=wayfinder-data /var/lib/wayfinder ext4 defaults,nofail 0 2' >> /etc/fstab
+  mount /var/lib/wayfinder
+  ```
+
+  **If it is mounted and empty, it was formatted**: restore the data.
 
 ### Restoring the data on the new host
 
