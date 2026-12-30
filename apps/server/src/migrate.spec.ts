@@ -428,7 +428,10 @@ describe('migration commands', () => {
     it('adds the volunteer projects without touching the others, and takes only them back out', async () => {
       await runSuccessfully('migrate:run');
       await revertVolunteerProjects();
-      await editInTheAdmin('tempestas', { tagline: 'Edited before.' });
+      await editInTheAdmin('tempestas', {
+        tagline: 'Edited before.',
+        kind: 'volunteer',
+      });
       const projectsBefore = await readProjects();
 
       await runSuccessfully('migrate:run');

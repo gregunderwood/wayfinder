@@ -1,12 +1,15 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { Meta, Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { ProjectKind, type ProjectSummary } from '@wayfinder/domain';
 import type { PageData } from '../../core/page-data';
+import { absoluteUrl } from '../../core/site.config';
 import { WorkList } from './work-list';
-import { ALL_WORK, WORK_VIEWS, type WorkView } from './work-views';
+import { WORK_VIEWS, type WorkView } from './work-views';
 
+const EMPTY_MESSAGE = 'There is nothing here yet.';
+const OUTAGE_MESSAGE = 'The projects could not be loaded just now.';
 const PROJECTS = [
   aProject('storefront', ProjectKind.Employment),
   aProject('farm-map', ProjectKind.Volunteer),
@@ -77,9 +80,35 @@ describe('WorkList', () => {
     expect(TestBed.inject(Title).getTitle()).toContain('Volunteer work');
   });
 
-  it('says so when a view has no projects', () => {
-    const host = render(ALL_WORK, { status: 'ready', content: [] });
+  it.each(WORK_VIEWS)(
+    'tells search engines what $path is, and where',
+    (view) => {
+      render(view);
 
-    expect(host.textContent).toContain('There is nothing here yet.');
+      const description = TestBed.inject(Meta).getTag('name="description"');
+      const canonical = document.head.querySelector('link[rel="canonical"]');
+      expect(description?.content).toBe(view.description);
+      expect(canonical?.getAttribute('href')).toBe(absoluteUrl(view.path));
+    },
+  );
+
+  it('gives every view a description of its own', () => {
+    const descriptions = WORK_VIEWS.map((view) => view.description);
+
+    expect(new Set(descriptions).size).toBe(WORK_VIEWS.length);
+  });
+
+  it.each(WORK_VIEWS)('says so when $path has no projects', (view) => {
+    const host = render(view, { status: 'ready', content: [] });
+
+    expect(host.textContent).toContain(EMPTY_MESSAGE);
+    expect(host.textContent).not.toContain(OUTAGE_MESSAGE);
+  });
+
+  it.each(WORK_VIEWS)('never calls $path empty during an outage', (view) => {
+    const host = render(view, { status: 'unavailable' });
+
+    expect(host.textContent).toContain(OUTAGE_MESSAGE);
+    expect(host.textContent).not.toContain(EMPTY_MESSAGE);
   });
 });

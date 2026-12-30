@@ -34,7 +34,7 @@ describe('public pages', () => {
       cy.get('h1').invoke('text').should('match', page.heading);
       cy.get('link[rel="canonical"]')
         .should('have.attr', 'href')
-        .and('contain', 'underwoodstyles.ca');
+        .and('equal', `https://underwoodstyles.ca${page.path}`);
       cy.request(page.path).its('body').should('not.match', EMAIL_ADDRESS);
     });
   }

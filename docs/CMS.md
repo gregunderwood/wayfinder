@@ -374,7 +374,7 @@ signed in.
 
 ### 3.5 Public pages from the API
 
-**Render modes.** `/`, `/work` and `/work/:slug` show projects, so they render per request
+**Render modes.** `/`, `/work`, its views and `/work/:slug` show projects, so they render per request
 (`RenderMode.Server`). `/about`, `/resume`, `/community` and `/contact` are prerendered. `content/projects.ts` is gone;
 `PROJECT_KIND_LABELS` moved to `shared/project-kind-labels.ts`.
 
