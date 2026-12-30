@@ -66,6 +66,26 @@ describe('WorkDetail', () => {
     expect(robots()).toBe('index, follow');
   });
 
+  it('names the company the work was done for', () => {
+    const host = render('tempestas', {
+      status: 'ready',
+      content: { ...TEMPESTAS, company: 'Example Growers' },
+    });
+
+    expect(host.querySelector('.eyebrow')?.textContent?.trim()).toBe(
+      'Example Growers',
+    );
+  });
+
+  it('leaves out the stack of a project that lists none', () => {
+    const host = render('tempestas', {
+      status: 'ready',
+      content: { ...TEMPESTAS, stack: [] },
+    });
+
+    expect(host.querySelector('.chips')).toBeNull();
+  });
+
   it('links to the source of a project whose repo is public', () => {
     const repoUrl = 'https://github.com/example/tempestas';
     const host = render('tempestas', {

@@ -32,7 +32,9 @@ import { EditProjectLink } from '../admin/shortcuts/edit-project-link';
               }
             }
           </p>
-          <p class="eyebrow">{{ kindLabels[project.kind] }}</p>
+          <p class="eyebrow">
+            {{ project.company ?? kindLabels[project.kind] }}
+          </p>
           <h1>{{ project.name }}</h1>
           <p class="lead">{{ project.tagline }}</p>
           <dl class="facts">
@@ -75,11 +77,13 @@ import { EditProjectLink } from '../admin/shortcuts/edit-project-link';
               </div>
             }
           </dl>
-          <ul class="chips" aria-label="Stack">
-            @for (technology of project.stack; track technology) {
-              <li class="chip">{{ technology }}</li>
-            }
-          </ul>
+          @if (project.stack.length > 0) {
+            <ul class="chips" aria-label="Stack">
+              @for (technology of project.stack; track technology) {
+                <li class="chip">{{ technology }}</li>
+              }
+            </ul>
+          }
         </header>
         <div class="wrap section">
           <div class="prose" [innerHTML]="body()"></div>

@@ -19,6 +19,18 @@ import {
 
 const LOCK_WAIT_TIMEOUT_MS = 4_000;
 const COPY_TABLE = 'projects_before_refresh';
+const PLACES_TABLE = 'project_places_before';
+const COMPANY_PROJECT_SLUGS = [
+  'access-control',
+  'angular-migration',
+  'service-messaging',
+  'bmc-marketplace',
+  'partner-marketplaces',
+  'officepools',
+  'vancouver-2010-event-guide',
+  't-res',
+  'surgical-case-log',
+];
 
 describe('migration commands', () => {
   const database = useTestDatabase();
@@ -171,7 +183,16 @@ describe('migration commands', () => {
       await runSuccessfully('migrate:run');
 
       expect(await slugsAndStatuses()).toEqual([
+        ['access-control', 'published'],
         ['gateway', 'published'],
+        ['angular-migration', 'published'],
+        ['service-messaging', 'published'],
+        ['bmc-marketplace', 'published'],
+        ['partner-marketplaces', 'published'],
+        ['officepools', 'published'],
+        ['vancouver-2010-event-guide', 'published'],
+        ['t-res', 'published'],
+        ['surgical-case-log', 'published'],
         ['lvcc', 'draft'],
         ['tempestas', 'published'],
         ['nuwa', 'published'],
@@ -271,15 +292,14 @@ describe('migration commands', () => {
     });
 
     it('drops the copy of the earlier rows and nothing else, leaving every project as it was', async () => {
-      await runSuccessfully('migrate:run');
-      await revertDropOfCopy();
+      await applyRefreshOnly();
       await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
       await writeProject('written-by-hand');
       const projectsBefore = await readProjects();
       const tablesBefore = await tableNames();
       expect(tablesBefore).toContain(COPY_TABLE);
 
-      await runSuccessfully('migrate:run');
+      await applyDropOfCopyOnly();
 
       expect(await readProjects()).toEqual(projectsBefore);
       expect(await tableNames()).toEqual(
@@ -288,7 +308,8 @@ describe('migration commands', () => {
     });
 
     it('leaves every project as it is when the drop, and then the refresh, is reverted', async () => {
-      await runSuccessfully('migrate:run');
+      await applyRefreshOnly();
+      await applyDropOfCopyOnly();
       await editInTheAdmin('gateway', { tagline: 'Edited after.' });
       await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
       await editInTheAdmin('lvcc', { slug: 'community-centre' });
@@ -301,6 +322,104 @@ describe('migration commands', () => {
       expect(await readProjects()).toEqual(projectsBefore);
       expect(await tableNames()).not.toContain(COPY_TABLE);
     });
+
+    it('changes only where existing projects stand, never what they say', async () => {
+      await migrateUpToCompanyProjects();
+      await editInTheAdmin('gateway', { tagline: 'Edited before.' });
+      await writeProject('written-by-hand');
+      const textBefore = (await readProjects()).map(withoutPlace);
+
+      await runSuccessfully('migrate:run');
+
+      const existingProjects = (await readProjects()).filter(
+        ({ slug }) => !COMPANY_PROJECT_SLUGS.includes(slug),
+      );
+      expect(existingProjects.map(withoutPlace)).toEqual(
+        expect.arrayContaining(textBefore),
+      );
+      expect(existingProjects).toHaveLength(textBefore.length);
+    });
+
+    it('features the chosen four on the home page', async () => {
+      await runSuccessfully('migrate:run');
+
+      const featured = (await readProjects()).filter(
+        (project) => project['featured'] && project.status === 'published',
+      );
+
+      expect(featured.map(({ slug }) => slug)).toEqual([
+        'access-control',
+        'angular-migration',
+        'bmc-marketplace',
+        'tempestas',
+      ]);
+    });
+
+    it('takes the company out of the name the admin gave Gateway, and puts it back on a revert', async () => {
+      const nameWithCompany = 'Sign in Solutions - Authentication Gateway';
+      await migrateUpToCompanyProjects();
+      await editInTheAdmin('gateway', { name: nameWithCompany });
+
+      await runSuccessfully('migrate:run');
+      const [renamed] = await readProjects(['gateway']);
+      await revertCompanyProjects();
+      const [reverted] = await readProjects(['gateway']);
+
+      expect(renamed['name']).toBe('Authentication Gateway');
+      expect(reverted['name']).toBe(nameWithCompany);
+    });
+
+    it('reverts the company projects to the places before them, and keeps text edited since', async () => {
+      await migrateUpToCompanyProjects();
+      await editInTheAdmin('ptah', { featured: 'false', sort_order: '7' });
+      await writeProject('written-by-hand');
+      const projectsBefore = await readProjects();
+
+      await runSuccessfully('migrate:run');
+      await editInTheAdmin('tempestas', { tagline: 'Edited after.' });
+      const [editedTempestas] = await readProjects(['tempestas']);
+      await revertCompanyProjects();
+
+      expect(await readProjects()).toEqual(
+        projectsBefore.map((project) =>
+          project.slug === 'tempestas'
+            ? {
+                ...project,
+                tagline: 'Edited after.',
+                updated_at: editedTempestas['updated_at'],
+              }
+            : project,
+        ),
+      );
+      expect(await tableNames()).not.toContain(PLACES_TABLE);
+    });
+
+    it('adds the company projects again after a restored backup leaves the old places behind', async () => {
+      await migrateUpToCompanyProjects();
+      await database.dataSource.query(
+        `CREATE TABLE ${PLACES_TABLE} AS SELECT id, featured, sort_order FROM projects LIMIT 1`,
+      );
+      const projectsBefore = await readProjects();
+
+      await runSuccessfully('migrate:run');
+      await revertCompanyProjects();
+
+      expect(await readProjects()).toEqual(projectsBefore);
+    });
+
+    async function migrateUpToCompanyProjects(): Promise<void> {
+      await runSuccessfully('migrate:run');
+      await revertCompanyProjects();
+    }
+
+    function withoutPlace(project: ProjectRow): Partial<ProjectRow> {
+      const placeColumns = ['company', 'featured', 'sort_order'];
+      return Object.fromEntries(
+        Object.entries(project).filter(
+          ([column]) => !placeColumns.includes(column),
+        ),
+      );
+    }
 
     async function countRunsWaitingForALock(): Promise<number> {
       const waiting: unknown[] = await database.dataSource.query(
@@ -326,6 +445,8 @@ describe('migration commands', () => {
       );
     }
 
+    const revertCompanyProjects = (): Promise<void> =>
+      revertThrough(migrations.AddProjectCompany1798669500000.name);
     const revertDropOfCopy = (): Promise<void> =>
       revertThrough(migrations.DropProjectsBeforeRefresh1798509900000.name);
     const revertProjectRefresh = (): Promise<void> =>
@@ -352,6 +473,12 @@ describe('migration commands', () => {
       applyOnly(new migrations.SeedProjects1793340727145(), 1793340727145);
     const applyRefreshOnly = (): Promise<void> =>
       applyOnly(new migrations.RefreshProjects1798488699579(), 1798488699579);
+
+    const applyDropOfCopyOnly = (): Promise<void> =>
+      applyOnly(
+        new migrations.DropProjectsBeforeRefresh1798509900000(),
+        1798509900000,
+      );
 
     async function applyOnly(
       migration: MigrationInterface & { name: string },

@@ -10,10 +10,11 @@ import {
   SITE_URL,
 } from '../../core/site.config';
 import { buildPersonJsonLd } from '../../core/structured-data';
+import { ProjectLinks } from './project-links';
 
 @Component({
   selector: 'wf-resume',
-  imports: [RouterLink],
+  imports: [RouterLink, ProjectLinks],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="wrap resume">
@@ -54,8 +55,13 @@ import { buildPersonJsonLd } from '../../core/structured-data';
             </div>
             <p>{{ role.summary }}</p>
             <ul>
-              @for (highlight of role.highlights; track highlight) {
-                <li>{{ highlight }}</li>
+              @for (highlight of role.highlights; track highlight.text) {
+                <li>
+                  {{ highlight.text }}
+                  @if (highlight.projects; as projects) {
+                    <wf-project-links [projects]="projects" />
+                  }
+                </li>
               }
             </ul>
           </section>
@@ -69,6 +75,9 @@ import { buildPersonJsonLd } from '../../core/structured-data';
             <li>
               <strong>{{ role.company }}</strong>
               <span class="period">{{ role.period }}</span> — {{ role.line }}
+              @if (role.projects; as projects) {
+                <wf-project-links [projects]="projects" />
+              }
             </li>
           }
         </ul>

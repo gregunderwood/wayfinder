@@ -44,6 +44,9 @@ export const IsSlug: PropertyRules = () =>
 export const IsShortText: PropertyRules = () =>
   applyDecorators(IsString(), IsNotEmpty(), MaxLength(LONGEST_SHORT_TEXT));
 
+export const IsOptionalShortText: PropertyRules = () =>
+  applyDecorators(IsOptional(), IsShortText());
+
 export const IsTagline: PropertyRules = () =>
   applyDecorators(
     IsString(),

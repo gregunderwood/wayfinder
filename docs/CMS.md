@@ -209,12 +209,12 @@ nothing that a visitor should not see. New:
   strings).
 - `CreateProjectPayload` (every editable field, `status` included, so publishing is an edit like
   any other), `UpdateProjectPayload` (all optional). In an update a missing field is left alone
-  and a link set to `null` is removed; any other field set to `null` is a 400.
+  and a company or link set to `null` is removed; any other field set to `null` is a 400.
 - `PROJECT_SLUG_PATTERN` and `PROJECT_TAGLINE_MAX_LENGTH`, so the admin form checks the same rules
   the API does.
 
-**Table `projects`.** `id`, `slug` (unique, `ux_projects_slug`), `name`, `tagline`, `kind`, `role`,
-`period`, `stack` (`text[]`), `body_markdown`, `live_url`, `repo_url`, `docs_url`, `featured`,
+**Table `projects`.** `id`, `slug` (unique, `ux_projects_slug`), `name`, `company`, `tagline`,
+`kind`, `role`, `period`, `stack` (`text[]`), `body_markdown`, `live_url`, `repo_url`, `docs_url`, `featured`,
 `sort_order`, `status`, `published_at`, `created_at`, `updated_at`. `kind` and `status` are
 `text` with a `CHECK`, not Postgres enums, which cannot lose a value in a migration. Every field
 and limit in `project.model.ts` and `content.spec.ts` carries over; for example a tagline over 160
