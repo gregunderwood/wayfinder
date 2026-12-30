@@ -84,6 +84,8 @@ development database is never touched.
   sign-in are captured from stubbed answers instead (below).
 - **A red-green proof of a server spec needs Postgres and `DATABASE_PASSWORD` exported**, because
   the checkout it compares against has no `.env`.
+- **`details.clock` sets the browser's clock only.** The server keeps the real time, and with it
+  whatever it works out from the date, such as whether the community meeting on the home page is over.
 - **Walkthroughs are not set up.** They are Playwright tests, and the end-to-end suite is Cypress.
 
 ### Signed-in pages, from stubbed answers
@@ -99,6 +101,14 @@ npx cypress run --project apps/web-e2e --config-file cypress.stubbed.config.ts
 
 The screenshots land in `dist/cypress/web-e2e/stubbed/screenshots/`. CI runs the same specs with
 the stack suite.
+
+`ptah screenshots <pr>` leaves a `Stub:` item out, so post its images by name. Copy them into a folder
+of their own, called `<page>-<desktop|phone>-<before|after>.png` with the page's slashes as dashes,
+such as `admin-messages-phone-after.png`. An item whose `mode` is `after-only` needs no `before`:
+
+```bash
+ptah screenshots --images <folder> --item <item id> <pr>
+```
 
 ## Patterns to follow
 
