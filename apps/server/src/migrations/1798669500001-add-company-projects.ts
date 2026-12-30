@@ -305,7 +305,7 @@ export class AddCompanyProjects1798669500001 implements MigrationInterface {
     await makeRoomForCompanyProjects(queryRunner);
     await stopFeaturing(queryRunner, NO_LONGER_FEATURED_SLUGS);
     await placeGatewayUnderItsCompany(queryRunner);
-    await renameGateway(queryRunner, GATEWAY_NAME_WITH_COMPANY, GATEWAY_NAME);
+    await takeCompanyOutOfGatewayName(queryRunner);
     for (const project of COMPANY_PROJECTS) {
       await publishProject(queryRunner, project);
     }
@@ -315,7 +315,7 @@ export class AddCompanyProjects1798669500001 implements MigrationInterface {
     await queryRunner.query('DELETE FROM projects WHERE slug = ANY($1)', [
       COMPANY_PROJECTS.map((project) => project.slug),
     ]);
-    await renameGateway(queryRunner, GATEWAY_NAME, GATEWAY_NAME_WITH_COMPANY);
+    await putCompanyBackInGatewayName(queryRunner);
     await putPlacesBack(queryRunner);
   }
 }
@@ -324,7 +324,7 @@ async function keepPlacesAsTheyAre(queryRunner: QueryRunner): Promise<void> {
   // pg_restore --clean drops only what the backup holds, so restoring an older one keeps this table.
   await queryRunner.query('DROP TABLE IF EXISTS project_places_before');
   await queryRunner.query(
-    'CREATE TABLE project_places_before AS SELECT id, featured, sort_order FROM projects',
+    'CREATE TABLE project_places_before AS SELECT id, name, featured, sort_order FROM projects',
   );
 }
 
@@ -364,14 +364,23 @@ async function placeGatewayUnderItsCompany(
   );
 }
 
-async function renameGateway(
+async function takeCompanyOutOfGatewayName(
   queryRunner: QueryRunner,
-  currentName: string,
-  newName: string,
 ): Promise<void> {
   await queryRunner.query(
     'UPDATE projects SET name = $3 WHERE slug = $1 AND name = $2',
-    [GATEWAY_SLUG, currentName, newName],
+    [GATEWAY_SLUG, GATEWAY_NAME_WITH_COMPANY, GATEWAY_NAME],
+  );
+}
+
+async function putCompanyBackInGatewayName(
+  queryRunner: QueryRunner,
+): Promise<void> {
+  await queryRunner.query(
+    `UPDATE projects SET name = place.name FROM project_places_before AS place
+     WHERE place.id = projects.id AND projects.slug = $1
+       AND place.name = $2 AND projects.name = $3`,
+    [GATEWAY_SLUG, GATEWAY_NAME_WITH_COMPANY, GATEWAY_NAME],
   );
 }
 
