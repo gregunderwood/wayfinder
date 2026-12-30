@@ -31,6 +31,7 @@ const COMPANY_PROJECT_SLUGS = [
   't-res',
   'surgical-case-log',
 ];
+const VOLUNTEER_PROJECT_SLUGS = ['agenda-to-minutes', 'young-agrarians-map'];
 
 describe('migration commands', () => {
   const database = useTestDatabase();
@@ -193,6 +194,8 @@ describe('migration commands', () => {
         ['vancouver-2010-event-guide', 'published'],
         ['t-res', 'published'],
         ['surgical-case-log', 'published'],
+        ['agenda-to-minutes', 'published'],
+        ['young-agrarians-map', 'published'],
         ['lvcc', 'draft'],
         ['tempestas', 'published'],
         ['nuwa', 'published'],
@@ -332,7 +335,10 @@ describe('migration commands', () => {
       await runSuccessfully('migrate:run');
 
       const existingProjects = (await readProjects()).filter(
-        ({ slug }) => !COMPANY_PROJECT_SLUGS.includes(slug),
+        ({ slug }) =>
+          ![...COMPANY_PROJECT_SLUGS, ...VOLUNTEER_PROJECT_SLUGS].includes(
+            slug,
+          ),
       );
       expect(existingProjects.map(withoutPlace)).toEqual(
         expect.arrayContaining(textBefore),
@@ -407,6 +413,32 @@ describe('migration commands', () => {
       expect(await readProjects()).toEqual(projectsBefore);
     });
 
+    it('adds the volunteer projects without touching the others, and takes only them back out', async () => {
+      await runSuccessfully('migrate:run');
+      await revertVolunteerProjects();
+      await editInTheAdmin('tempestas', { tagline: 'Edited before.' });
+      const projectsBefore = await readProjects();
+
+      await runSuccessfully('migrate:run');
+      const projectsAfter = await readProjects();
+      await revertVolunteerProjects();
+
+      const isVolunteerProject = ({ slug }: ProjectRow): boolean =>
+        VOLUNTEER_PROJECT_SLUGS.includes(slug);
+      expect(
+        projectsAfter
+          .filter(isVolunteerProject)
+          .map(({ slug, status, kind }) => [slug, status, kind]),
+      ).toEqual([
+        ['agenda-to-minutes', 'published', 'volunteer'],
+        ['young-agrarians-map', 'published', 'volunteer'],
+      ]);
+      expect(
+        projectsAfter.filter((project) => !isVolunteerProject(project)),
+      ).toEqual(projectsBefore);
+      expect(await readProjects()).toEqual(projectsBefore);
+    });
+
     async function migrateUpToCompanyProjects(): Promise<void> {
       await runSuccessfully('migrate:run');
       await revertCompanyProjects();
@@ -445,6 +477,8 @@ describe('migration commands', () => {
       );
     }
 
+    const revertVolunteerProjects = (): Promise<void> =>
+      revertThrough(migrations.AddVolunteerProjects1798700000000.name);
     const revertCompanyProjects = (): Promise<void> =>
       revertThrough(migrations.AddProjectCompany1798669500000.name);
     const revertDropOfCopy = (): Promise<void> =>

@@ -220,6 +220,11 @@ nothing that a visitor should not see. New:
 and limit in `project.model.ts` and `content.spec.ts` carries over; for example a tagline over 160
 characters is a 400. Links must be `http` or `https`, so a `javascript:` URL never reaches a page.
 
+**Views by kind.** `/work` lists every project, and `/work/professional`, `/work/volunteer` and
+`/work/personal` list one kind each, in `features/work/work-views.ts`. A project's `kind` alone
+decides its view. The API and the admin form refuse those three words as a slug
+(`RESERVED_PROJECT_SLUGS`), because the view's page would hide the project's.
+
 **Endpoints.**
 
 | Method and path                         | Who    | Returns                                                          |

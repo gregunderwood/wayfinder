@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import type { PageData } from '../../core/page-data';
 import { SeoService } from '../../core/seo.service';
 import { ProjectCard } from '../../shared/project-card';
 import { groupProjects } from './group-projects';
+import { selectProjects, WORK_VIEWS, type WorkView } from './work-views';
 
 @Component({
   selector: 'wf-work-list',
@@ -20,12 +22,24 @@ import { groupProjects } from './group-projects';
   template: `
     <header class="page-head wrap">
       <p class="eyebrow">Work</p>
-      <h1>Things I’ve built</h1>
+      <h1>{{ view().heading }}</h1>
       <p class="lead">
-        Software I’ve worked on since 2005, for the companies I’ve been part of
-        and for myself. The short version is my
+        {{ view().lead }} The short version is my
         <a routerLink="/resume">résumé</a>.
       </p>
+      <nav aria-label="Projects by type">
+        <ul class="views">
+          @for (option of views; track option.path) {
+            <li>
+              <a
+                [routerLink]="option.path"
+                [attr.aria-current]="option === view() ? 'page' : null"
+                >{{ option.label }}</a
+              >
+            </li>
+          }
+        </ul>
+      </nav>
     </header>
     @if (projectGroups(); as projectGroups) {
       @for (group of projectGroups; track group.heading) {
@@ -40,6 +54,10 @@ import { groupProjects } from './group-projects';
             }
           </div>
         </section>
+      } @empty {
+        <section class="wrap section">
+          <p class="lead">There is nothing here yet.</p>
+        </section>
       }
     } @else {
       <section class="wrap section">
@@ -50,6 +68,30 @@ import { groupProjects } from './group-projects';
     }
   `,
   styles: `
+    .views {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin: var(--space-4) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .views a {
+      display: block;
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .views a:hover {
+      border-color: var(--accent);
+    }
+    .views a[aria-current] {
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
     .history {
       max-width: var(--measure);
     }
@@ -66,18 +108,24 @@ export class WorkList {
   /** Bound from the route's resolver. */
   readonly page = input.required<PageData<ProjectSummary[]>>();
 
+  /** Bound from the route's data. */
+  readonly view = input.required<WorkView>();
+
+  protected readonly views = WORK_VIEWS;
   protected readonly companyHistories = COMPANY_HISTORIES;
   protected readonly projectGroups = computed(() => {
     const page = this.page();
-    return page.status === 'ready' ? groupProjects(page.content) : null;
+    return page.status === 'ready'
+      ? groupProjects(selectProjects(page.content, this.view()))
+      : null;
   });
 
+  private readonly seo = inject(SeoService);
+
   constructor() {
-    inject(SeoService).set({
-      title: 'Work',
-      description:
-        'Projects by Greg Underwood, grouped by company: visitor management, software marketplaces, medical records, an Olympic event guide, and his own.',
-      path: '/work',
+    effect(() => {
+      const { title, description, path } = this.view();
+      this.seo.set({ title, description, path });
     });
   }
 }

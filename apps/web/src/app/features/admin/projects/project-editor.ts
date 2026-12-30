@@ -101,6 +101,13 @@ const CREATED_PROJECT = 'createdProject';
                   <small class="field-error"
                     >Another project uses this slug.</small
                   >
+                } @else if (
+                  showsError('slug') &&
+                  form.controls.slug.hasError('slugReserved')
+                ) {
+                  <small class="field-error"
+                    >This is the address of a page that lists projects.</small
+                  >
                 } @else if (showsError('slug')) {
                   <small class="field-error"
                     >Use lowercase letters, digits and single hyphens.</small

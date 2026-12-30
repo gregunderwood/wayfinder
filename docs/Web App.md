@@ -47,7 +47,7 @@ outside it.
 
 ### Routes
 
-Public: `/` · `/about` · `/work` · `/work/:slug` · `/blog` · `/blog/:slug` · `/blog/tag/:tag` ·
+Public: `/` · `/about` · `/work` · `/work/professional` · `/work/volunteer` · `/work/personal` · `/work/:slug` · `/blog` · `/blog/:slug` · `/blog/tag/:tag` ·
 `/testimonials` · `/contact` · `/resume` · `/community`. Admin: `/admin/login`, then `/admin/*` behind
 `adminGuard`; all `RenderMode.Client`, `noindex` by meta tag and Caddy's `X-Robots-Tag`
 (not `robots.txt`, which would hide the `noindex`). The design is in [CMS.md § 3.3 Admin UI](CMS.md#33-admin-ui).
@@ -57,7 +57,7 @@ links to sign-in. Both are client-only, so prerendered HTML is the same for ever
 
 ### Rendering
 
-`app.routes.server.ts` sets each route's mode. `/`, `/work` and `/work/:slug` show projects, so
+`app.routes.server.ts` sets each route's mode. `/`, `/work`, its views and `/work/:slug` show projects, so
 they render per request from the API; `/about`, `/resume`, `/community` and `/contact` are prerendered at build time. Route
 resolvers load the data as a `PageData` and set the status through `RESPONSE_INIT`: an unknown
 project slug answers a real **404**, and the API unreachable a **503** with `Retry-After`. During

@@ -1,6 +1,11 @@
 const PAGES = [
   { path: '/', heading: /software, systems & innovation/i },
   { path: '/work', heading: /things i’ve built/i },
+  { path: '/work/professional', heading: /built for companies/i },
+  { path: '/work/volunteer', heading: /built as a volunteer/i },
+  { path: '/work/personal', heading: /built for myself/i },
+  { path: '/work/agenda-to-minutes', heading: /agenda to minutes/i },
+  { path: '/work/young-agrarians-map', heading: /farm resource map/i },
   { path: '/work/gateway', heading: /gateway/i },
   { path: '/work/tempestas', heading: /tempestas/i },
   { path: '/work/nuwa', heading: /nuwa/i },
@@ -54,8 +59,27 @@ describe('public pages', () => {
           'Officepools',
           'Xomo Digital',
           'Resilience Software',
+          'Volunteer work',
           'Personal projects',
         ],
+      );
+    });
+  });
+
+  it('switches from all the work to only the volunteer projects', () => {
+    cy.visit('/work');
+    cy.get('nav[aria-label="Projects by type"]')
+      .contains('a', 'Volunteer')
+      .click();
+
+    cy.location('pathname').should('eq', '/work/volunteer');
+    cy.get('nav[aria-label="Projects by type"] a[aria-current="page"]').should(
+      'have.text',
+      'Volunteer',
+    );
+    cy.get('main h3').then((headings) => {
+      expect(headings.toArray().map((heading) => heading.innerText)).to.deep.eq(
+        ['Agenda to Minutes', 'Young Agrarians: Farm Resource Map'],
       );
     });
   });
