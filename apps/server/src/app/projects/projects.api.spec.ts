@@ -154,6 +154,7 @@ describe('projects API', () => {
     ['a script URL', { liveUrl: 'javascript:alert(1)' }],
     ['a field the contract does not have', { id: SOME_ID }],
     ['a missing name', { name: undefined }],
+    ['an empty company', { company: '' }],
     ['a company of only spaces', { company: '   ' }],
     ['a company too long for a heading', { company: 'x'.repeat(121) }],
     ['a company that is not text', { company: 7 }],
@@ -167,6 +168,21 @@ describe('projects API', () => {
     expect(response.body).toEqual(
       expect.objectContaining({ code: ApiErrorCode.ValidationFailed }),
     );
+  });
+
+  it('sets a project’s company, and clears it', async () => {
+    const { id } = await createProject();
+    const companyAfter = async (company: string | null): Promise<unknown> => {
+      const response = await send('PATCH', `/admin/projects/${id}`, {
+        cookies: adminCookies,
+        body: { company },
+      });
+      expect(response.status).toBe(200);
+      return (response.body as { company?: string }).company;
+    };
+
+    expect(await companyAfter('Example Growers')).toBe('Example Growers');
+    expect(await companyAfter(null)).toBeUndefined();
   });
 
   it('rejects an update that would blank a required field', async () => {
