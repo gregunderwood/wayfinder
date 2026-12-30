@@ -97,10 +97,9 @@ wayfinder-contact-notice.timer` stops it.
 The Deploy workflow cannot release a commit from before nuwa was adopted, one with no
 `deploy/nuwa.env` in it. The run stops at _Read the nuwa config_, before it signs in to AWS, and
 the site is untouched. The scripts already on the host can release those images, which are still in
-ECR, so do it from [a shell there](#getting-a-shell):
+ECR, so do it from [a shell there](#getting-a-shell), as root, in `/opt/wayfinder`:
 
 ```bash
-sudo -i && cd /opt/wayfinder
 host/activate-release.sh <full commit sha> 742188596859.dkr.ecr.ca-central-1.amazonaws.com
 ```
 
@@ -405,10 +404,12 @@ is why every check that can fail comes before it.
    cd infra && npx cdk diff
    ```
 
-4. **Check that no deploy is running**, and merge nothing until the end:
+4. **Check that no deploy is running or on its way**, and merge nothing until the end. A CI run on main
+   starts a deploy when it ends, and that would start the old host's containers again. Every line must
+   say `completed`, and the newest commit must have both a `CI` and a later `Deploy`:
 
    ```bash
-   gh run list --workflow Deploy --limit 3
+   gh run list --branch main --limit 6
    ```
 
 5. **Sign in to the site and open a message.** Then open [a shell on the host](#getting-a-shell) and write
@@ -418,7 +419,7 @@ is why every check that can fail comes before it.
    grep '^IMAGE_TAG=' .env
    ```
 
-6. **Take a backup, and write down the key it prints**, from `postgres/` to `.dump`:
+6. **Take a backup, for the drill.** It prints its key, from `postgres/` to `.dump`:
 
    ```bash
    set -a && . /etc/wayfinder/backup.env && set +a
@@ -429,8 +430,8 @@ is why every check that can fail comes before it.
    last command must say `No migrations were pending`, and must not mention `DATA_ENCRYPTION_KEY`:
 
    ```bash
-   backup_key=postgres/<the rest of the key>
-   host/restore-database.sh "$backup_key" wayfinder_restore_drill
+   drill_backup_key=postgres/<the rest of the key>
+   host/restore-database.sh "$drill_backup_key" wayfinder_restore_drill
    for database in wayfinder wayfinder_restore_drill; do
      docker compose exec -T postgres psql -U wayfinder -d "$database" -tAc 'SELECT
        (SELECT count(*) FROM projects), (SELECT count(*) FROM admin_users),
@@ -447,15 +448,21 @@ is why every check that can fail comes before it.
 
 ### The replacement
 
-1. **Stop the containers**, on the old host. **The site is down from here.** Postgres then closes its files
-   before the volume moves:
+1. **Look for deploys once more**, as in step 4 above. Every line still says `completed`.
+
+2. **Stop the site, take the last backup, then stop Postgres**, on the old host. **The site is down from
+   here.** Nothing can be written after the first command, so this backup has everything. **Write down its
+   key: it is the one to restore if anything goes wrong.** If it does not say `Backed up to`, stop here:
+   `docker compose start --wait` brings the site back:
 
    ```bash
-   docker compose stop && sync
+   docker compose stop caddy web api
+   set -a && . /etc/wayfinder/backup.env && set +a
+   host/backup-database.sh last-before-new-host && docker compose stop && sync
    ```
 
-2. **Snapshot the volume**, on your own machine. You see a snapshot id; there is no need to wait for it. It
-   is the only copy of the volume itself, should the new host fail to read it:
+3. **Snapshot the volume**, on your own machine. Write down the id it prints; there is no need to wait for
+   it. It is the second way back, should the backup not restore:
 
    ```bash
    volume_id=$(aws ec2 describe-volumes --profile wayfinder --region ca-central-1 \
@@ -464,7 +471,7 @@ is why every check that can fail comes before it.
      --description 'wayfinder-data before replacing the host' --query SnapshotId --output text
    ```
 
-3. **Replace the host**, from `infra/`. You see `✅  WayfinderHost` after a minute or two. Do not stop it:
+4. **Replace the host**, from `infra/`. You see `✅  WayfinderHost` after a minute or two. Do not stop it:
 
    ```bash
    npx cdk deploy WayfinderHost --exclusively
@@ -477,7 +484,7 @@ is why every check that can fail comes before it.
    docker compose start --wait
    ```
 
-4. **Wait for the new host to take the volume.** About 4 minutes after it starts, you see `attached` and the
+5. **Wait for the new host to take the volume.** About 4 minutes after it starts, you see `attached` and the
    new host's id, which `cdk deploy` printed as `InstanceId`:
 
    ```bash
@@ -485,7 +492,7 @@ is why every check that can fail comes before it.
      --query 'Volumes[0].Attachments[].[State,InstanceId]' --output text
    ```
 
-5. **Check that it is the same data**, from a shell on the **new** host. You see `status: done`, then `caddy`
+6. **Check that it is the same data**, from a shell on the **new** host. You see `status: done`, then `caddy`
    and `postgres` among the folders. **If they are missing, do not deploy**: see
    [below](#if-the-new-host-does-not-take-the-volume).
 
@@ -493,17 +500,29 @@ is why every check that can fail comes before it.
    sudo cloud-init status --wait && sudo ls /var/lib/wayfinder
    ```
 
-6. **Deploy the same release to it.** Nothing is built, because its images are in ECR. The site is back
-   when _Roll out_ ends:
+7. **Deploy the same release to it.** Nothing is built, because its images are in ECR. The site is back
+   when _Roll out_ ends. Check that the run you are watching started just now:
 
    ```bash
-   gh workflow run Deploy && sleep 5
-   gh run watch "$(gh run list --workflow Deploy --limit 1 --json databaseId --jq '.[0].databaseId')"
+   gh workflow run Deploy && sleep 10
+   gh run list --workflow Deploy --event workflow_dispatch --limit 1
+   gh run watch "$(gh run list --workflow Deploy --event workflow_dispatch --limit 1 \
+     --json databaseId --jq '.[0].databaseId')"
    ```
 
-   It stops with `the data volume is not mounted` if step 5 was skipped; do that and run it again. If the
-   release never becomes healthy there is no earlier one on this host to go back to, so read the log it
-   prints, and deploy an earlier commit with `-f sha=<full commit sha>`.
+8. **Read what _Roll out_ says about the database.** `No migrations were pending.` with no
+   `Could not check` above it means that the data came along and its encryption key was checked against it.
+   A key that does not match stops the deploy.
+
+   - **`Could not check DATA_ENCRYPTION_KEY against the stored data`:** the key was not checked. Stop and look:
+     run `docker compose stop caddy` on the new host, read the rest of that line, and check again with
+     `docker compose run --rm api node main.js migrate:run`. Start `caddy` only once that is clean.
+   - **`Applied` and a list of migrations:** the database was empty. Go to
+     [what to restore](#restoring-the-data-on-the-new-host).
+
+If the deploy stops with `the data volume is not mounted`, step 6 was skipped; do that and run it again. If
+the release never becomes healthy, **run the same one again first**: a new host is slow, and a release has
+three minutes. Only then try an earlier commit, with `-f sha=<full commit sha>`.
 
 ### After
 
@@ -545,7 +564,8 @@ is why every check that can fail comes before it.
 
 ### If the new host does not take the volume
 
-Look at the volume again with step 4 of [the replacement](#the-replacement):
+Look at the volume again with step 5 of [the replacement](#the-replacement). `$volume_id` was set in step 3,
+on your own machine:
 
 - **Attached to the old host:** it is still shutting down. After 10 minutes, take the volume away from it,
   on your own machine, and the new host picks it up:
@@ -554,28 +574,105 @@ Look at the volume again with step 4 of [the replacement](#the-replacement):
   aws ec2 detach-volume --profile wayfinder --region ca-central-1 --volume-id "$volume_id"
   ```
 
-- **Attached to nothing:** the new host's setup stopped early, most likely on a failed download. Read
-  `/var/log/cloud-init-output.log` there, then run the setup again. It formats the volume only if it
-  finds nothing on it:
+- **Attached to nothing:** normal for the first minutes, while the new host installs Docker. Ask it, from a
+  shell there, and do nothing while it says `running`:
 
   ```bash
-  sudo bash /var/lib/cloud/instance/user-data.txt
+  cloud-init status
+  ```
+
+  At `error`, its setup stopped early, most likely on a failed download. Read
+  `/var/log/cloud-init-output.log`, then run the setup again. It formats the volume only if it finds
+  nothing on it:
+
+  ```bash
+  bash /var/lib/cloud/instance/user-data.txt
   ```
 
 - **Attached to the new host, but `caddy` and `postgres` are missing:** run `mountpoint /var/lib/wayfinder`.
-  If it is not mounted, `sudo mount /var/lib/wayfinder`. **If it is mounted and empty, it was formatted.**
-  Deploy, which makes an empty database, then restore the backup you wrote down, and sign in:
+  If it is not mounted, `mount /var/lib/wayfinder`. **If it is mounted and empty, it was formatted**:
+  restore the data.
 
-  ```bash
-  set -a && . /etc/wayfinder/backup.env && set +a && cd /opt/wayfinder
-  docker compose stop api
-  host/restore-database.sh "$backup_key" wayfinder && docker compose up -d --wait api
-  ```
+### Restoring the data on the new host
 
-  Caddy then asks Let's Encrypt for two new certificates, which its limit of five of the same a week allows.
+**Use the last backup** if the volume was formatted, or Postgres will not start on it. It has the whole
+database. **Use the snapshot** only if that backup does not restore. It is the volume as it was after
+everything stopped, certificates included.
 
-If the new host will not work at all, change what is wrong and run `cdk deploy` again: the volume moves in
-the same way. Undoing the limit on containers needs no new host:
+**From the backup**, on the new host. If Postgres does not start on the data, first run
+`mv /var/lib/wayfinder/postgres /var/lib/wayfinder/postgres-broken`.
+
+1. Run the Deploy workflow, which makes an empty database.
+2. Restore the backup from step 2 of [the replacement](#the-replacement), **not the one from the drill**,
+   then sign in to the site:
+
+   ```bash
+   cd /opt/wayfinder
+   set -a && . /etc/wayfinder/backup.env && set +a
+   last_backup_key=postgres/<the rest of the last backup's key>
+   docker compose stop api
+   host/restore-database.sh "$last_backup_key" wayfinder && docker compose up -d --wait api
+   ```
+
+After a format, Caddy also asks Let's Encrypt for two new certificates, which its limit of five of the same
+a week allows.
+
+**From the snapshot**, by copying its files onto the volume the host already has. The snapshot becomes a
+second, temporary volume, so `WayfinderFoundation` is not touched and still names the right one.
+
+1. Make the temporary volume, on your own machine, in the host's zone, and attach it:
+
+   ```bash
+   aws ec2 wait snapshot-completed --profile wayfinder --region ca-central-1 --snapshot-ids <snapshot id>
+   temporary_volume_id=$(aws ec2 create-volume --profile wayfinder --region ca-central-1 \
+     --availability-zone ca-central-1a --volume-type gp3 --snapshot-id <snapshot id> \
+     --query VolumeId --output text)
+   aws ec2 wait volume-available --profile wayfinder --region ca-central-1 --volume-ids "$temporary_volume_id"
+   aws ec2 attach-volume --profile wayfinder --region ca-central-1 --volume-id "$temporary_volume_id" \
+     --instance-id <new instance id> --device /dev/sdg
+   echo "$temporary_volume_id"
+   ```
+
+2. Copy the files, on the new host. Both volumes carry the same label, so this mounts the temporary one by
+   its id. The second line must print a number; if it fails, nothing has been changed:
+
+   ```bash
+   temporary_volume_id=<the id from step 1>
+   snapshot_device=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${temporary_volume_id/-/}
+   mkdir -p /mnt/snapshot && mount -o ro "$snapshot_device" /mnt/snapshot
+   cat /mnt/snapshot/postgres/18/docker/PG_VERSION
+   ```
+
+   Then, with nothing running on the volume, put them in place of what is there:
+
+   ```bash
+   docker ps --quiet | xargs --no-run-if-empty docker stop
+   mkdir -p /var/lib/wayfinder/replaced
+   for folder in postgres caddy; do
+     { [ ! -e "/var/lib/wayfinder/$folder" ] || mv "/var/lib/wayfinder/$folder" /var/lib/wayfinder/replaced/; } &&
+       cp -a "/mnt/snapshot/$folder" /var/lib/wayfinder/
+   done
+   sync && umount /mnt/snapshot
+   ```
+
+3. Detach and delete the temporary volume, on your own machine. Left attached, it could be mounted instead
+   of the real one after a restart:
+
+   ```bash
+   aws ec2 detach-volume --profile wayfinder --region ca-central-1 --volume-id "$temporary_volume_id"
+   aws ec2 wait volume-available --profile wayfinder --region ca-central-1 --volume-ids "$temporary_volume_id"
+   aws ec2 delete-volume --profile wayfinder --region ca-central-1 --volume-id "$temporary_volume_id"
+   ```
+
+4. Run the Deploy workflow, and sign in. Once all is well, delete `/var/lib/wayfinder/replaced`.
+
+**If the volume itself cannot be written to**, do not swap in another one by hand: both stacks would still
+name the old one, and the next host would attach that. Keep the snapshot and the backup, and move the stacks
+to a new volume in a reviewed change, with the site down until then.
+
+### If the new host will not work at all
+
+Change what is wrong and run `cdk deploy` again: the volume moves in the same way. Undoing the limit on containers needs no new host:
 
 ```bash
 aws ec2 modify-instance-metadata-options --profile wayfinder --region ca-central-1 \
@@ -585,11 +682,13 @@ aws ec2 modify-instance-metadata-options --profile wayfinder --region ca-central
 ## Getting a shell
 
 There is no SSH and no key. Use Session Manager, which needs the
-[Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html):
+[Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html).
+Run these one at a time, because the first two each open a new shell:
 
 ```bash
-aws ssm start-session --profile wayfinder --target <instance id>   # WayfinderHost.InstanceId
-sudo -i && cd /opt/wayfinder
+aws ssm start-session --profile wayfinder --region ca-central-1 --target <instance id>   # WayfinderHost.InstanceId
+sudo -i
+cd /opt/wayfinder
 docker compose ps
 docker compose logs --tail 100 api
 ```
