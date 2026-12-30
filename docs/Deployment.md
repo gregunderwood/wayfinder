@@ -341,9 +341,8 @@ npx cdk deploy WayfinderHost                          # or WayfinderFoundation /
 ```
 
 - **Changing the host's user data replaces the instance** (`userDataCausesReplacement`).
-  CloudFormation starts the new host before terminating the old one, so the new host retries
-  attaching the data volume until the old one lets go. Run the Deploy workflow afterwards; the
-  site is down from the old host's termination until that deploy finishes.
+  The site is down until the new host has the data volume and a deploy, so follow
+  [Replacing the host](#replacing-the-host).
 - **The AMI is pinned** in `cdk.context.json`. To move to a newer Amazon Linux, delete that
   entry, synth and deploy (this also replaces the instance).
 - **Construct IDs are resource identities.** Renaming one replaces the resource; always diff.
@@ -359,12 +358,229 @@ which the stacks and host scripts come from, and the `uses:` line in
 move. CI fails if they name different versions (`.github/scripts/check-nuwa-pins.sh`). Dependabot is
 told to leave nuwa alone, because it would move only the second.
 
-1. Read the [release notes](https://github.com/gregunderwood/nuwa/releases), change the version in
-   `package.json` and run `npm install`. Then put the commit that `package-lock.json` now names for
-   nuwa on the `uses:` line, with the version in the comment after it.
+1. Read the [release notes](https://github.com/gregunderwood/nuwa/releases), then run
+   `npm install --save-dev github:gregunderwood/nuwa#v<version>`. Editing `package.json` and running
+   `npm install` keeps the old nuwa. Then put the commit that `package-lock.json` now names for nuwa on
+   the `uses:` line, with the version in the comment after it.
 2. Run `.github/scripts/compare-infra-with-main.sh`, which synthesizes the stacks at the merge
-   base and on the branch and prints every difference. It needs no AWS access.
+   base and on the branch, each with the nuwa it pins, and prints every difference. It needs no AWS
+   access.
 3. Run `npx cdk diff` in `infra/`, and expect only what the release notes announce.
+
+## Replacing the host
+
+A change to the host's launch template, user data or AMI makes `cdk deploy` replace the instance. The
+Elastic IP, data volume, images, backups, secrets, DNS and alert topics are in `WayfinderFoundation` or
+Parameter Store, and stay. Everything on the old host's own disk goes: `/opt/wayfinder`, its logs and
+anything put there by hand.
+
+**Expect the site to be down for 10 to 15 minutes, and set aside an hour.** Most of it is the new host
+installing Docker, about 3½ minutes, and the first deploy onto it, about 4. A new t4g host starts with
+no CPU credits, so both are slower than usual.
+
+How the volume moves: CloudFormation starts the new host, moves the Elastic IP to it, then terminates
+the old host. The new host asks for the volume every 10 seconds for 30 minutes, and gets it once the
+old one has let go. Caddy's certificates are on the volume too, so none is issued again.
+
+**There is no way back to the old host once `cdk deploy` starts deleting it**, about 30 seconds in. That
+is why every check that can fail comes before it.
+
+### Before: nothing here takes the site down
+
+1. **Merge the change and let it deploy to the old host.** That tries a new nuwa's scripts on a host that
+   works, and puts the images the new host needs in ECR. If that deploy fails, stop here.
+2. **Take main and its packages**, on your own machine, because the stacks come from the nuwa that
+   `npm ci` installs:
+
+   ```bash
+   git switch main && git pull && npm ci
+   aws login --profile wayfinder --region ca-central-1
+   ```
+
+3. **Read the diff.** Only `WayfinderHost` may differ, and in it only the launch template and what follows
+   from it: the instance, the Elastic IP's association and the alarms. **If anything else is replaced or
+   destroyed, stop.** If it shows nothing at all, `npm ci` did not run:
+
+   ```bash
+   cd infra && npx cdk diff
+   ```
+
+4. **Check that no deploy is running**, and merge nothing until the end:
+
+   ```bash
+   gh run list --workflow Deploy --limit 3
+   ```
+
+5. **Sign in to the site and open a message.** Then open [a shell on the host](#getting-a-shell) and write
+   down the running release:
+
+   ```bash
+   grep '^IMAGE_TAG=' .env
+   ```
+
+6. **Take a backup, and write down the key it prints**, from `postgres/` to `.dump`:
+
+   ```bash
+   set -a && . /etc/wayfinder/backup.env && set +a
+   host/backup-database.sh before-new-host
+   ```
+
+7. **Prove that it restores**, into a scratch database. The two lines of counts must be the same. The
+   last command must say `No migrations were pending`, and must not mention `DATA_ENCRYPTION_KEY`:
+
+   ```bash
+   backup_key=postgres/<the rest of the key>
+   host/restore-database.sh "$backup_key" wayfinder_restore_drill
+   for database in wayfinder wayfinder_restore_drill; do
+     docker compose exec -T postgres psql -U wayfinder -d "$database" -tAc 'SELECT
+       (SELECT count(*) FROM projects), (SELECT count(*) FROM admin_users),
+       (SELECT count(*) FROM contact_messages), (SELECT count(*) FROM migrations)'
+   done
+   docker compose run --rm -e DATABASE_NAME=wayfinder_restore_drill api node main.js migrate:run
+   ```
+
+8. **Drop the scratch database:**
+
+   ```bash
+   docker compose exec -T postgres dropdb -U wayfinder wayfinder_restore_drill
+   ```
+
+### The replacement
+
+1. **Stop the containers**, on the old host. **The site is down from here.** Postgres then closes its files
+   before the volume moves:
+
+   ```bash
+   docker compose stop && sync
+   ```
+
+2. **Snapshot the volume**, on your own machine. You see a snapshot id; there is no need to wait for it. It
+   is the only copy of the volume itself, should the new host fail to read it:
+
+   ```bash
+   volume_id=$(aws ec2 describe-volumes --profile wayfinder --region ca-central-1 \
+     --filters Name=tag:Name,Values=wayfinder-data --query 'Volumes[0].VolumeId' --output text)
+   aws ec2 create-snapshot --profile wayfinder --region ca-central-1 --volume-id "$volume_id" \
+     --description 'wayfinder-data before replacing the host' --query SnapshotId --output text
+   ```
+
+3. **Replace the host**, from `infra/`. You see `✅  WayfinderHost` after a minute or two. Do not stop it:
+
+   ```bash
+   npx cdk deploy WayfinderHost --exclusively
+   ```
+
+   **If it fails and rolls back**, or says `no changes`, the old host is still there. Start its containers
+   again, and the site is back:
+
+   ```bash
+   docker compose start --wait
+   ```
+
+4. **Wait for the new host to take the volume.** About 4 minutes after it starts, you see `attached` and the
+   new host's id, which `cdk deploy` printed as `InstanceId`:
+
+   ```bash
+   aws ec2 describe-volumes --profile wayfinder --region ca-central-1 --volume-ids "$volume_id" \
+     --query 'Volumes[0].Attachments[].[State,InstanceId]' --output text
+   ```
+
+5. **Check that it is the same data**, from a shell on the **new** host. You see `status: done`, then `caddy`
+   and `postgres` among the folders. **If they are missing, do not deploy**: see
+   [below](#if-the-new-host-does-not-take-the-volume).
+
+   ```bash
+   sudo cloud-init status --wait && sudo ls /var/lib/wayfinder
+   ```
+
+6. **Deploy the same release to it.** Nothing is built, because its images are in ECR. The site is back
+   when _Roll out_ ends:
+
+   ```bash
+   gh workflow run Deploy && sleep 5
+   gh run watch "$(gh run list --workflow Deploy --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
+
+   It stops with `the data volume is not mounted` if step 5 was skipped; do that and run it again. If the
+   release never becomes healthy there is no earlier one on this host to go back to, so read the log it
+   prints, and deploy an earlier commit with `-f sha=<full commit sha>`.
+
+### After
+
+- **The site:** the pages, signing in, and a message from before the move.
+- **The contact form:** send a message; the email comes within two minutes, through `wayfinder-alerts`.
+  `wayfinder-uptime-alerts` proved itself when the site went down and came back.
+- **The timers**, on the new host. You see `wayfinder-backup.timer` and `wayfinder-contact-notice.timer`, and
+  a line from the backup that starts `Backed up to`:
+
+  ```bash
+  systemctl list-timers 'wayfinder-*'
+  systemctl start wayfinder-backup && journalctl -u wayfinder-backup --since -5min
+  ```
+
+- **Containers cannot reach the host's role, and the host can.** You see `blocked` twice, then `200`:
+
+  ```bash
+  for service in api web; do
+    docker compose exec -T "$service" node -e "fetch('http://169.254.169.254/latest/api/token', {
+      method: 'PUT', headers: { 'X-aws-ec2-metadata-token-ttl-seconds': '60' }, signal: AbortSignal.timeout(5000),
+    }).then((answer) => console.log('REACHED', answer.status), () => console.log('blocked'))"
+  done
+  curl -s -o /dev/null -w '%{http_code}\n' -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+    http://169.254.169.254/latest/api/token
+  ```
+
+- **One host is left**, and `npx cdk diff` shows no differences:
+
+  ```bash
+  aws ec2 describe-instances --profile wayfinder --region ca-central-1 \
+    --filters Name=tag:wayfinder:role,Values=web \
+    --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text
+  ```
+
+- **Emails to expect:** the uptime check failing and recovering, and `wayfinder-web-cpu-credits` about 15
+  minutes after the start, back to OK within the hour as credits build up.
+- **A week later**, delete the snapshot:
+  `aws ec2 delete-snapshot --profile wayfinder --region ca-central-1 --snapshot-id <id>`.
+
+### If the new host does not take the volume
+
+Look at the volume again with step 4 of [the replacement](#the-replacement):
+
+- **Attached to the old host:** it is still shutting down. After 10 minutes, take the volume away from it,
+  on your own machine, and the new host picks it up:
+
+  ```bash
+  aws ec2 detach-volume --profile wayfinder --region ca-central-1 --volume-id "$volume_id"
+  ```
+
+- **Attached to nothing:** the new host's setup stopped early, most likely on a failed download. Read
+  `/var/log/cloud-init-output.log` there, then run the setup again. It formats the volume only if it
+  finds nothing on it:
+
+  ```bash
+  sudo bash /var/lib/cloud/instance/user-data.txt
+  ```
+
+- **Attached to the new host, but `caddy` and `postgres` are missing:** run `mountpoint /var/lib/wayfinder`.
+  If it is not mounted, `sudo mount /var/lib/wayfinder`. **If it is mounted and empty, it was formatted.**
+  Deploy, which makes an empty database, then restore the backup you wrote down, and sign in:
+
+  ```bash
+  set -a && . /etc/wayfinder/backup.env && set +a && cd /opt/wayfinder
+  docker compose stop api
+  host/restore-database.sh "$backup_key" wayfinder && docker compose up -d --wait api
+  ```
+
+  Caddy then asks Let's Encrypt for two new certificates, which its limit of five of the same a week allows.
+
+If the new host will not work at all, change what is wrong and run `cdk deploy` again: the volume moves in
+the same way. Undoing the limit on containers needs no new host:
+
+```bash
+aws ec2 modify-instance-metadata-options --profile wayfinder --region ca-central-1 \
+  --instance-id <id> --http-put-response-hop-limit 2
+```
 
 ## Getting a shell
 
@@ -438,10 +654,10 @@ nothing about it can be reached from outside.
   in `systemctl status wayfinder-contact-notice` and `journalctl -u wayfinder-contact-notice`. The
   messages are unaffected, and unread at `/admin/messages`.
 - **The deploy installs it,** through `RELEASE_FILES` and `AFTER_RELEASE_COMMAND` in
-  `deploy/nuwa.env`, because user data would replace the host and nuwa has no place for an app's own
-  units. `AFTER_RELEASE_COMMAND` repeats nuwa's default, which it replaces; CI checks that they match.
-  If the timer cannot be installed, the release still counts as good, and the Deploy run and an
-  email say that email notices are not installed.
+  `deploy/nuwa.env`, because user data would replace the host. nuwa can install an app's own units
+  through `HOST_UNITS`, which this does not use yet. `AFTER_RELEASE_COMMAND` repeats nuwa's default,
+  which it replaces; CI checks that they match. If the timer cannot be installed, the release still
+  counts as good, and the Deploy run and an email say that email notices are not installed.
 
 ```bash
 systemctl list-timers wayfinder-contact-notice.timer
@@ -516,11 +732,12 @@ stand-in AWS command in `.github/scripts/fake-aws`, and run on your machine too.
 
 ## Rebuilding from nothing
 
-If the host is lost or must be replaced:
+If the host is lost:
 
 1. `npx cdk deploy WayfinderHost` (after `cdk destroy WayfinderHost` if it is broken beyond
-   repair). The Elastic IP, data volume and backups are in the foundation stack, so DNS, the
-   database and the certificates all survive.
+   repair). For a host that still works, follow [Replacing the host](#replacing-the-host) instead.
+   The Elastic IP, data volume and backups are in the foundation stack, so DNS, the database and the
+   certificates all survive.
 2. Run the Deploy workflow for the current `main` SHA.
 3. If the data volume itself is lost, the new volume is formatted blank on first boot: deploy,
    then restore the latest backup into `wayfinder` as above.
@@ -537,8 +754,9 @@ nameservers to the new zone's `NameServers` output, then deploy.
   (`repo:gregunderwood@313113/wayfinder@1435180502:environment:production`), so a repository
   recreated under the same name cannot deploy. The environment only accepts `main`.
 - **The host:** its instance role can pull from the two ECR repositories, talk to SSM, read the
-  one database password parameter, attach the data volume to itself, write and read (not
-  delete) backups, and publish to `wayfinder-alerts`. IMDSv2 is required.
+  three secret parameters, attach the data volume to itself, write and read (not
+  delete) backups, and publish to `wayfinder-alerts`. IMDSv2 is required, and the metadata
+  service answers the host alone, so a container cannot use the role.
 - **The deploy role** can push to and pull from the two ECR repositories, and run
   `AWS-RunShellScript` only on instances tagged `wayfinder:role=web`. It never sees the
   database password: the host reads it.
