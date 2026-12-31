@@ -8,6 +8,7 @@ import {
   IsBodyMarkdown,
   IsFlag,
   IsOptionalLink,
+  IsOptionalShortText,
   IsPeriod,
   IsProjectKind,
   IsProjectStatus,
@@ -26,6 +27,9 @@ export class UpdateProjectDto implements UpdateProjectPayload {
   @IsOmittable()
   @IsShortText()
   name?: string;
+
+  @IsOptionalShortText()
+  company?: string | null;
 
   @IsOmittable()
   @IsTagline()

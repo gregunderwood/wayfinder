@@ -67,6 +67,7 @@ export class ProjectsService {
     await this.requireSlugAvailable(payload.slug);
     const project = this.projects.create({
       ...payload,
+      company: payload.company ?? null,
       liveUrl: payload.liveUrl ?? null,
       repoUrl: payload.repoUrl ?? null,
       docsUrl: payload.docsUrl ?? null,
@@ -206,6 +207,7 @@ function toProjectSummary(project: ProjectEntity): ProjectSummary {
   return {
     slug: project.slug,
     name: project.name,
+    ...(project.company && { company: project.company }),
     tagline: project.tagline,
     kind: project.kind,
     role: project.role,

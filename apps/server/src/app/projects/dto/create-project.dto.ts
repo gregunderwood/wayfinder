@@ -7,6 +7,7 @@ import {
   IsBodyMarkdown,
   IsFlag,
   IsOptionalLink,
+  IsOptionalShortText,
   IsPeriod,
   IsProjectKind,
   IsProjectStatus,
@@ -23,6 +24,9 @@ export class CreateProjectDto implements CreateProjectPayload {
 
   @IsShortText()
   name!: string;
+
+  @IsOptionalShortText()
+  company?: string | null;
 
   @IsTagline()
   tagline!: string;

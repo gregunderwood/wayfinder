@@ -147,6 +147,16 @@ describe('ProjectsService', () => {
       );
     });
 
+    it('names the company of a project that has one, until it is cleared', async () => {
+      const { id } = await projects.create(aProject({ company: 'Example Co' }));
+
+      expect((await projects.listPublished())[0].company).toBe('Example Co');
+
+      await projects.update(id, { company: null });
+
+      expect((await projects.listPublished())[0]).not.toHaveProperty('company');
+    });
+
     it('answers a draft and a missing slug with the same 404', async () => {
       await projects.create(aProject({ status: ProjectStatus.Draft }));
 

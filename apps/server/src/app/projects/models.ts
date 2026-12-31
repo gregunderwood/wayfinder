@@ -22,6 +22,9 @@ export class ProjectEntity {
   @Column({ type: 'text' })
   name!: string;
 
+  @Column({ type: 'text', nullable: true })
+  company!: string | null;
+
   @Column({ type: 'text' })
   tagline!: string;
 

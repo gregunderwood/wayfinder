@@ -5,6 +5,15 @@ const PAGES = [
   { path: '/work/tempestas', heading: /tempestas/i },
   { path: '/work/nuwa', heading: /nuwa/i },
   { path: '/work/ptah', heading: /ptah/i },
+  { path: '/work/access-control', heading: /access control integrations/i },
+  { path: '/work/angular-migration', heading: /angularjs to angular/i },
+  { path: '/work/service-messaging', heading: /messaging between products/i },
+  { path: '/work/bmc-marketplace', heading: /bmc marketplace/i },
+  { path: '/work/partner-marketplaces', heading: /partner marketplaces/i },
+  { path: '/work/officepools', heading: /officepools/i },
+  { path: '/work/vancouver-2010-event-guide', heading: /vancouver 2010/i },
+  { path: '/work/t-res', heading: /t-res/i },
+  { path: '/work/surgical-case-log', heading: /surgical case log/i },
   { path: '/about', heading: /a generalist, on purpose/i },
   { path: '/resume', heading: /greg underwood/i },
   { path: '/community', heading: /kaslo makerspace/i },
@@ -33,6 +42,31 @@ describe('public pages', () => {
       'contain',
       'Work',
     );
+  });
+
+  it('groups the work by company, with personal projects last', () => {
+    cy.visit('/work');
+    cy.get('main h2').then((headings) => {
+      expect(headings.toArray().map((heading) => heading.innerText)).to.deep.eq(
+        [
+          'Sign In Solutions',
+          'BMC Software and Partnerpedia',
+          'Officepools',
+          'Xomo Digital',
+          'Resilience Software',
+          'Personal projects',
+        ],
+      );
+    });
+  });
+
+  it('opens a page for every project the résumé links to', () => {
+    cy.visit('/resume');
+    cy.get('wf-project-links a')
+      .should('have.length', 10)
+      .each((link) => {
+        cy.request(link.prop('href')).its('status').should('eq', 200);
+      });
   });
 
   it('answers not found for a project that is no longer published', () => {

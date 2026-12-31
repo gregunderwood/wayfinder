@@ -209,12 +209,12 @@ nothing that a visitor should not see. New:
   strings).
 - `CreateProjectPayload` (every editable field, `status` included, so publishing is an edit like
   any other), `UpdateProjectPayload` (all optional). In an update a missing field is left alone
-  and a link set to `null` is removed; any other field set to `null` is a 400.
+  and a company or link set to `null` is removed; any other field set to `null` is a 400.
 - `PROJECT_SLUG_PATTERN` and `PROJECT_TAGLINE_MAX_LENGTH`, so the admin form checks the same rules
   the API does.
 
-**Table `projects`.** `id`, `slug` (unique, `ux_projects_slug`), `name`, `tagline`, `kind`, `role`,
-`period`, `stack` (`text[]`), `body_markdown`, `live_url`, `repo_url`, `docs_url`, `featured`,
+**Table `projects`.** `id`, `slug` (unique, `ux_projects_slug`), `name`, `company`, `tagline`,
+`kind`, `role`, `period`, `stack` (`text[]`), `body_markdown`, `live_url`, `repo_url`, `docs_url`, `featured`,
 `sort_order`, `status`, `published_at`, `created_at`, `updated_at`. `kind` and `status` are
 `text` with a `CHECK`, not Postgres enums, which cannot lose a value in a migration. Every field
 and limit in `project.model.ts` and `content.spec.ts` carries over; for example a tagline over 160
@@ -271,6 +271,12 @@ table behind, so `up` replaces a leftover copy: the restored rows are the origin
 are now, so reverting it, and then the refresh, changes no project. The only way back to the earlier
 text is a database backup from before the refresh, and those expire after 30 days
 ([Deployment](Deployment.md#the-database)).
+
+**Adding projects beside published ones.** `AddCompanyProjects1798669500001` adds nine projects and
+moves the existing ones below them. Its `up` first copies every project's name, order and place on
+the home page into `project_places_before`; its `down` puts the order and places back, and Gateway's
+name only if `up` had changed it. So reverting discards any later change to a project's order or
+whether it is featured, and deletes the nine with any edits made to them. Every other edit stays.
 
 **Tests.** Every rule above is tested against real Postgres (see
 [Testing](Testing.md#the-test-database)), so the unique index and the published filter are

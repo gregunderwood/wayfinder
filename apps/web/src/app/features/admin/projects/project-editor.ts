@@ -71,6 +71,18 @@ const CREATED_PROJECT = 'createdProject';
               </label>
 
               <label class="field">
+                <span>Company</span>
+                <input
+                  formControlName="company"
+                  aria-describedby="company-hint"
+                />
+                <small id="company-hint" class="muted"
+                  >Projects with the same company are shown together. Leave it
+                  empty for your own.</small
+                >
+              </label>
+
+              <label class="field">
                 <span>Slug</span>
                 <input
                   formControlName="slug"

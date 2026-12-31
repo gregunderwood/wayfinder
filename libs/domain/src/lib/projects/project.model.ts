@@ -16,6 +16,8 @@ export interface Project {
   /** Unique, and matches PROJECT_SLUG_PATTERN; cannot change while published, or links break. */
   slug: string;
   name: string;
+  /** Who the work was done for; projects that name the same company are shown together. */
+  company?: string;
   /** Doubles as the meta description; at most PROJECT_TAGLINE_MAX_LENGTH characters. */
   tagline: string;
   kind: ProjectKind;
@@ -45,14 +47,15 @@ export interface AdminProject extends Project {
   updatedAt: string;
 }
 
-type ProjectLinks = 'liveUrl' | 'repoUrl' | 'docsUrl';
+type OptionalProjectText = 'company' | 'liveUrl' | 'repoUrl' | 'docsUrl';
 
-export type CreateProjectPayload = Omit<Project, ProjectLinks> & {
+export type CreateProjectPayload = Omit<Project, OptionalProjectText> & {
   status: ProjectStatus;
+  company?: string | null;
   liveUrl?: string | null;
   repoUrl?: string | null;
   docsUrl?: string | null;
 };
 
-/** A missing field is left as it is; a link set to null is removed. */
+/** A missing field is left as it is; a company or link set to null is removed. */
 export type UpdateProjectPayload = Partial<CreateProjectPayload>;

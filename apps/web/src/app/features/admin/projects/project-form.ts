@@ -18,6 +18,7 @@ const STACK_SEPARATOR = ',';
 export interface ProjectForm {
   slug: FormControl<string>;
   name: FormControl<string>;
+  company: FormControl<string>;
   tagline: FormControl<string>;
   kind: FormControl<ProjectKind>;
   role: FormControl<string>;
@@ -42,6 +43,7 @@ export function buildProjectForm(
   return builder.group({
     slug: ['', [Validators.required, Validators.pattern(PROJECT_SLUG_PATTERN)]],
     name: ['', Validators.required],
+    company: [''],
     tagline: [
       '',
       [Validators.required, Validators.maxLength(PROJECT_TAGLINE_MAX_LENGTH)],
@@ -64,6 +66,7 @@ export function toFormValue(project: AdminProject): ProjectFormValue {
   return {
     slug: project.slug,
     name: project.name,
+    company: project.company ?? '',
     tagline: project.tagline,
     kind: project.kind,
     role: project.role,
@@ -83,6 +86,7 @@ export function toPayload(value: ProjectFormValue): CreateProjectPayload {
   return {
     slug: value.slug.trim(),
     name: value.name.trim(),
+    company: textOrNull(value.company),
     tagline: value.tagline.trim(),
     kind: value.kind,
     role: value.role.trim(),
@@ -92,16 +96,16 @@ export function toPayload(value: ProjectFormValue): CreateProjectPayload {
       .map((technology) => technology.trim())
       .filter((technology) => technology.length > 0),
     bodyMarkdown: value.bodyMarkdown,
-    liveUrl: linkOrNull(value.liveUrl),
-    repoUrl: linkOrNull(value.repoUrl),
-    docsUrl: linkOrNull(value.docsUrl),
+    liveUrl: textOrNull(value.liveUrl),
+    repoUrl: textOrNull(value.repoUrl),
+    docsUrl: textOrNull(value.docsUrl),
     featured: value.featured,
     sortOrder: value.sortOrder,
     status: value.status,
   };
 }
 
-function linkOrNull(link: string): string | null {
-  const trimmed = link.trim();
+function textOrNull(text: string): string | null {
+  const trimmed = text.trim();
   return trimmed.length > 0 ? trimmed : null;
 }

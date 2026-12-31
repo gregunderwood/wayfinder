@@ -17,17 +17,20 @@ const CARD_STACK_LIMIT = 5;
   template: `
     <article class="card">
       <p class="eyebrow">
-        {{ kindLabels[project().kind] }} · {{ project().period }}
+        {{ project().company ?? kindLabels[project().kind] }} ·
+        {{ project().period }}
       </p>
       <h3>
         <a [routerLink]="['/work', project().slug]">{{ project().name }}</a>
       </h3>
       <p class="muted">{{ project().tagline }}</p>
-      <ul class="chips" aria-label="Stack">
-        @for (technology of visibleStack(); track technology) {
-          <li class="chip">{{ technology }}</li>
-        }
-      </ul>
+      @if (visibleStack().length > 0) {
+        <ul class="chips" aria-label="Stack">
+          @for (technology of visibleStack(); track technology) {
+            <li class="chip">{{ technology }}</li>
+          }
+        </ul>
+      }
     </article>
   `,
   styles: `
