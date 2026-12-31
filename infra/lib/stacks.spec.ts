@@ -111,7 +111,9 @@ const DEPLOYED_HOST: DeployedResource[] = [
     logicalId: 'WebLaunchTemplate8B4FCA1B',
     replacedWhenChanged: {
       LaunchTemplateName: 'WayfinderHostWebLaunchTemplateD0E6F5C8',
-      LaunchTemplateData: { MetadataOptions: { HttpTokens: 'required' } },
+      LaunchTemplateData: {
+        MetadataOptions: { HttpPutResponseHopLimit: 1, HttpTokens: 'required' },
+      },
     },
   },
   {
@@ -385,7 +387,9 @@ describe('the host stack', () => {
       Tags: Match.arrayWith([{ Key: 'wayfinder:role', Value: 'web' }]),
     });
     host.hasResourceProperties('AWS::EC2::LaunchTemplate', {
-      LaunchTemplateData: { MetadataOptions: { HttpTokens: 'required' } },
+      LaunchTemplateData: {
+        MetadataOptions: { HttpPutResponseHopLimit: 1, HttpTokens: 'required' },
+      },
     });
   });
 

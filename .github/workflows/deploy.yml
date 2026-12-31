@@ -29,7 +29,7 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     # Pinned by commit, since this job holds AWS credentials and tags can move. check-nuwa-pins.sh matches it to package.json.
-    uses: gregunderwood/nuwa/.github/workflows/deploy.yml@e7b6b6e0e8369b2adf944225fea4319ab332df4a # v0.2.0
+    uses: gregunderwood/nuwa/.github/workflows/deploy.yml@4a522b28c0d6200cdf5d63614a5d72a64a81412d # v0.4.0
     with:
       sha: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
       environment-url: https://underwoodstyles.ca
