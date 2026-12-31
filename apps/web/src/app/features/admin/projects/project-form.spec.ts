@@ -1,9 +1,10 @@
+import { FormBuilder } from '@angular/forms';
 import {
   type AdminProject,
   ProjectKind,
   ProjectStatus,
 } from '@wayfinder/domain';
-import { toFormValue, toPayload } from './project-form';
+import { buildProjectForm, toFormValue, toPayload } from './project-form';
 
 const PROJECT: AdminProject = {
   id: '7d3c1f9e-8a52-4b7e-9c11-2f6a0d4e5b83',
@@ -59,5 +60,17 @@ describe('the project form', () => {
     expect(payload.company).toBeNull();
     expect(payload.repoUrl).toBeNull();
     expect(payload.stack).toEqual(['NestJS', 'MQTT']);
+  });
+
+  it.each([
+    ['volunteer', true],
+    ['volunteer-map', false],
+  ])('for the slug %s, says it is reserved: %s', (slug, isReserved) => {
+    const { slug: slugControl } = buildProjectForm(
+      new FormBuilder().nonNullable,
+    ).controls;
+    slugControl.setValue(slug);
+
+    expect(slugControl.hasError('slugReserved')).toBe(isReserved);
   });
 });

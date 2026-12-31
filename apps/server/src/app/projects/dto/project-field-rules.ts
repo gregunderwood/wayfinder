@@ -4,6 +4,7 @@ import {
   PROJECT_TAGLINE_MAX_LENGTH,
   ProjectKind,
   ProjectStatus,
+  RESERVED_PROJECT_SLUGS,
 } from '@wayfinder/domain';
 import {
   ArrayMaxSize,
@@ -12,6 +13,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsNotIn,
   IsOptional,
   IsString,
   IsUrl,
@@ -39,6 +41,9 @@ export const IsSlug: PropertyRules = () =>
     MaxLength(LONGEST_SLUG),
     Matches(PROJECT_SLUG_PATTERN, {
       message: 'slug must be lowercase words joined by single hyphens',
+    }),
+    IsNotIn(RESERVED_PROJECT_SLUGS, {
+      message: 'slug is the address of a page that lists projects',
     }),
   );
 

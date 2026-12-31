@@ -151,6 +151,7 @@ describe('projects API', () => {
       { tagline: 'x'.repeat(PROJECT_TAGLINE_MAX_LENGTH + 1) },
     ],
     ['a slug that is not a URL segment', { slug: 'Not A Slug' }],
+    ['a slug that a view of the projects uses', { slug: 'volunteer' }],
     ['a script URL', { liveUrl: 'javascript:alert(1)' }],
     ['a field the contract does not have', { id: SOME_ID }],
     ['a missing name', { name: undefined }],

@@ -9,3 +9,4 @@ export { AddContactMessageAnnouncedAt1798500000000 } from './1798500000000-add-c
 export { DropProjectsBeforeRefresh1798509900000 } from './1798509900000-drop-projects-before-refresh';
 export { AddProjectCompany1798669500000 } from './1798669500000-add-project-company';
 export { AddCompanyProjects1798669500001 } from './1798669500001-add-company-projects';
+export { AddVolunteerProjects1798700000000 } from './1798700000000-add-volunteer-projects';

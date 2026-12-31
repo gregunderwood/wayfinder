@@ -5,6 +5,17 @@ import {
   projectListResolver,
   projectPageResolver,
 } from './features/work/project-resolvers';
+import { WORK_VIEWS, type WorkView } from './features/work/work-views';
+
+function buildWorkViewRoute(view: WorkView): Route {
+  return {
+    path: view.path.slice(1),
+    data: { view },
+    resolve: { page: projectListResolver },
+    loadComponent: () =>
+      import('./features/work/work-list').then((module) => module.WorkList),
+  };
+}
 
 export const appRoutes: Route[] = [
   {
@@ -14,12 +25,7 @@ export const appRoutes: Route[] = [
     loadComponent: () =>
       import('./features/home/home').then((module) => module.Home),
   },
-  {
-    path: 'work',
-    resolve: { page: projectListResolver },
-    loadComponent: () =>
-      import('./features/work/work-list').then((module) => module.WorkList),
-  },
+  ...WORK_VIEWS.map(buildWorkViewRoute),
   {
     path: 'work/:slug',
     resolve: { page: projectPageResolver },

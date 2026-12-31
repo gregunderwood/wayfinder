@@ -1,7 +1,9 @@
 import {
+  type AbstractControl,
   type FormControl,
   type FormGroup,
   type NonNullableFormBuilder,
+  type ValidationErrors,
   Validators,
 } from '@angular/forms';
 import {
@@ -11,6 +13,7 @@ import {
   PROJECT_TAGLINE_MAX_LENGTH,
   ProjectKind,
   ProjectStatus,
+  RESERVED_PROJECT_SLUGS,
 } from '@wayfinder/domain';
 
 const STACK_SEPARATOR = ',';
@@ -37,11 +40,25 @@ export type ProjectFormValue = ReturnType<
   FormGroup<ProjectForm>['getRawValue']
 >;
 
+function refuseReservedSlug(
+  slug: AbstractControl<string>,
+): ValidationErrors | null {
+  const isReserved = RESERVED_PROJECT_SLUGS.includes(slug.value.trim());
+  return isReserved ? { slugReserved: true } : null;
+}
+
 export function buildProjectForm(
   builder: NonNullableFormBuilder,
 ): FormGroup<ProjectForm> {
   return builder.group({
-    slug: ['', [Validators.required, Validators.pattern(PROJECT_SLUG_PATTERN)]],
+    slug: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(PROJECT_SLUG_PATTERN),
+        refuseReservedSlug,
+      ],
+    ],
     name: ['', Validators.required],
     company: [''],
     tagline: [

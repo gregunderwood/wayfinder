@@ -1,9 +1,10 @@
+import { WORK_VIEWS } from '../features/work/work-views';
 import { absoluteUrl } from './site.config';
 
 export function listSitemapPaths(projectSlugs: string[]): string[] {
   return [
     '/',
-    '/work',
+    ...WORK_VIEWS.map((view) => view.path),
     ...projectSlugs.map((slug) => `/work/${slug}`),
     '/about',
     '/resume',
